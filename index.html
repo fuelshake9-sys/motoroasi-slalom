@@ -1,0 +1,1723 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#339966" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="MotorOasi Slalom" />
+  <link rel="manifest" href="manifest.json" />
+  <title>MotorOasi Piemonte • Race & Slalom Control</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #ffffff;
+      color: #222222;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .font-mono-timer {
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    .mo-card {
+      background: #ffffff;
+      border: 1px solid #e5e7eb;
+      border-radius: 16px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.05);
+    }
+    .mo-btn-outline {
+      border: 1.5px solid #339966;
+      color: #339966;
+      background: #ffffff;
+      border-radius: 9999px;
+      font-weight: 600;
+      transition: all 0.18s ease;
+    }
+    .mo-btn-outline:hover {
+      background: #339966;
+      color: #ffffff;
+    }
+    .mo-btn-primary {
+      background: #339966;
+      color: #ffffff;
+      border: 1.5px solid #339966;
+      border-radius: 9999px;
+      font-weight: 600;
+      transition: all 0.18s ease;
+    }
+    .mo-btn-primary:hover {
+      background: #287a52;
+      border-color: #287a52;
+    }
+    .touch-btn {
+      transition: transform 0.08s ease;
+      user-select: none;
+    }
+    .touch-btn:active {
+      transform: scale(0.97);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-white text-[#222222] relative overflow-x-hidden">
+
+  <!-- Filigrana triangolo stradale stile sito MotorOasi -->
+  <div class="pointer-events-none fixed -right-24 top-28 opacity-[0.04] z-0" aria-hidden="true">
+    <svg width="460" height="420" viewBox="0 0 200 180" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M100 14 L186 164 H14 Z" stroke="#111827" stroke-width="18" stroke-linejoin="round"/>
+      <rect x="92" y="64" width="16" height="52" rx="8" fill="#111827"/>
+      <circle cx="100" cy="136" r="10" fill="#111827"/>
+    </svg>
+  </div>
+
+  <!-- HEADER VERDE ISTITUZIONALE -->
+  <header class="sticky top-0 z-40 bg-[#339966] text-white shadow-sm">
+    <div class="max-w-5xl mx-auto px-3 sm:px-6 h-16 sm:h-20 flex items-center justify-between gap-2">
+      <!-- Logo MotorOasi Piemonte -->
+      <div class="flex items-center gap-3 cursor-pointer" onclick="app.navigate('dashboard')">
+        <svg class="h-11 sm:h-14 w-auto" viewBox="0 0 340 120" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="MotorOasi Piemonte">
+          <path d="M12 68 C22 18, 92 6, 152 14 C172, 17, 180 34, 198 42 C214 48, 228 40, 242 28 L278 4 L318 44" stroke="#FFFFFF" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M22 52 C42 22, 95 16, 144 21" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" opacity="0.85"/>
+          <path d="M248 33 L278 13 L304 38" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" opacity="0.85"/>
+          <text x="14" y="78" fill="#FFFFFF" font-family="Georgia, 'Times New Roman', serif" font-style="italic" font-weight="bold" font-size="45" letter-spacing="-0.5">MotorOasi</text>
+          <text x="204" y="96" fill="#FFFFFF" font-family="Georgia, 'Times New Roman', serif" font-weight="bold" font-size="19">Piemonte</text>
+          <text x="18" y="114" fill="#FFFFFF" font-family="Inter, sans-serif" font-style="italic" font-weight="600" font-size="11.5" letter-spacing="1.4">CENTRO DI GUIDA SICURA</text>
+        </svg>
+      </div>
+
+      <!-- Navigazione Header -->
+      <div id="header-actions" class="hidden items-center gap-1.5 sm:gap-2.5">
+        <div id="header-instructor-badge" class="hidden md:flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 border border-white/25 text-white text-xs font-semibold mr-1"></div>
+        <button onclick="app.openPhotoManager()" title="Sfondi fotografici MotorOasi" class="p-2 rounded-full bg-white/15 hover:bg-white/25 text-white border border-white/30 transition">
+          <i data-lucide="image" class="w-4 h-4"></i>
+        </button>
+        <button onclick="app.navigate('dashboard')" id="nav-btn-dashboard" class="px-3.5 py-2 rounded-full text-xs sm:text-sm font-semibold flex items-center gap-1.5 bg-white/15 hover:bg-white/25 text-white border border-white/30 transition">
+          <i data-lucide="calendar" class="w-4 h-4"></i>
+          <span class="hidden sm:inline">Giornate</span>
+        </button>
+        <button onclick="app.navigate('annual')" id="nav-btn-annual" class="px-3.5 py-2 rounded-full text-xs sm:text-sm font-semibold flex items-center gap-1.5 bg-white/15 hover:bg-white/25 text-white border border-white/30 transition">
+          <i data-lucide="trophy" class="w-4 h-4"></i>
+          <span class="hidden sm:inline">Annuale</span>
+        </button>
+        <button onclick="app.logout()" title="Esci" class="p-2 rounded-full bg-white/15 hover:bg-red-600 text-white border border-white/30 transition">
+          <i data-lucide="log-out" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- CONTENITORE PRINCIPALE -->
+  <main id="app-root" class="relative z-10 flex-1 max-w-5xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 pb-24"></main>
+
+  <!-- TOAST NOTIFICHE -->
+  <div id="toast-container" class="fixed bottom-20 sm:bottom-5 right-4 left-4 sm:left-auto sm:w-96 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- MODALE CUSTOM -->
+  <div id="custom-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/50 backdrop-blur-xs p-4">
+    <div class="bg-white border border-gray-200 rounded-2xl max-w-md w-full p-6 shadow-2xl">
+      <h3 id="modal-title" class="text-lg font-bold text-[#222222] mb-2">Conferma</h3>
+      <div id="modal-message" class="text-sm text-[#555555] mb-4"></div>
+      <div id="modal-input-wrapper" class="hidden mb-4">
+        <input id="modal-input" type="text" class="w-full px-4 py-2.5 rounded-xl bg-gray-50 border border-gray-300 text-[#222222] focus:outline-none focus:border-[#339966]" />
+      </div>
+      <div class="flex justify-end gap-2.5">
+        <button id="modal-cancel" class="px-4 py-2 rounded-full border border-gray-300 hover:bg-gray-100 text-sm font-semibold text-gray-700">Annulla</button>
+        <button id="modal-confirm" class="px-5 py-2 rounded-full bg-[#339966] hover:bg-[#287a52] text-sm font-semibold text-white">Conferma</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCRIPT PRINCIPALE -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import {
+      getAuth,
+      signInWithEmailAndPassword,
+      signOut,
+      onAuthStateChanged,
+      setPersistence,
+      browserLocalPersistence,
+      browserSessionPersistence
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import {
+      getFirestore,
+      collection,
+      doc,
+      setDoc,
+      deleteDoc,
+      onSnapshot
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    if (window.pdfjsLib) {
+      window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+
+    // =========================================================================
+    // CONFIGURAZIONE FIREBASE DI PRODUZIONE (MOTOROASI PIEMONTE)
+    // =========================================================================
+    const PRODUCTION_FIREBASE_CONFIG = {
+      apiKey: "AIzaSyAs2ggADFU0FTD0TxpHQD1yZYWqjbM43G0",
+      authDomain: "motoroasi-slalom.firebaseapp.com",
+      projectId: "motoroasi-slalom",
+      storageBucket: "motoroasi-slalom.firebasestorage.app",
+      messagingSenderId: "789527525052",
+      appId: "1:789527525052:web:e7f257e64b9b44275d02b9"
+    };
+
+    // =========================================================================
+    // ANAGRAFICA UFFICIALE ISTRUTTORI MOTOROASI PIEMONTE (SENZA PASSWORD IN CHIARO)
+    // =========================================================================
+    const INSTRUCTORS = [
+      { id: 'Dino.Romano', name: 'Dino ROMANO', initials: 'DR' },
+      { id: 'Paolo.Cagnasso', name: 'Paolo CAGNASSO', initials: 'PC' },
+      { id: 'Gabriele.Ghio', name: 'Gabriele GHIO', initials: 'GG' },
+      { id: 'Maurizio.Trussardi', name: 'Maurizio TRUSSARDI', initials: 'MT' },
+      { id: 'Davide.Cortese', name: 'Davide CORTESE NESTORIO', initials: 'DC' },
+      { id: 'Vincenzo.Trussardi', name: 'Vincenzo TRUSSARDI', initials: 'VT' },
+      { id: 'Michele.Castellana', name: 'Michele CASTELLANA', initials: 'MC' },
+      { id: 'Paolo.Semeraro', name: 'Paolo SEMERARO', initials: 'PS' },
+      { id: 'Alessio.Zanforlin', name: 'Alessio ZANFORLIN', initials: 'AZ' },
+      { id: 'Davide.Peraro', name: 'Davide PERARO', initials: 'DP' },
+      { id: 'Lorenzo.Candian', name: 'Lorenzo CANDIAN', initials: 'LC' },
+      { id: 'Massimo.Dompe', name: 'Massimo DOMPE', initials: 'MD' },
+      { id: 'Federico.Villata', name: 'Federico VILLATA', initials: 'FV' },
+      { id: 'Claudio.Verga', name: 'Claudio VERGA', initials: 'CV' }
+    ];
+
+    const STAFF_DOMAIN = '@staff.motoroasi.local';
+    const REPORT_EMAIL_KEY = 'motoroasi_last_report_email';
+    const LOCAL_SESSIONS_KEY = 'motoroasi_local_sessions_v1';
+
+    function usernameToFirebaseEmail(rawInput) {
+      const clean = (rawInput || '').trim().toLowerCase();
+      if (!clean) return '';
+      return clean.includes('@') ? clean : `${clean}${STAFF_DOMAIN}`;
+    }
+
+    function getInstructorByEmail(email) {
+      if (!email) return null;
+      const prefix = email.split('@')[0].toLowerCase();
+      return INSTRUCTORS.find(inst => inst.id.toLowerCase() === prefix) || null;
+    }
+
+    // =========================================================================
+    // SFONDI FOTOGRAFICI REALI MOTOROASI
+    // =========================================================================
+    const PHOTO_SLOTS = {
+      login: { file: 'sfondo-login.jpg', label: 'Login (Livrea MotorOasi)' },
+      dashboard: { file: 'sfondo-dashboard.jpg', label: 'Giornate (Panda tra i coni)' },
+      newcourse: { file: 'sfondo-corso.jpg', label: 'Nuovo Corso (Panda posteriore)' },
+      pista: { file: 'sfondo-pista.jpg', label: 'Cronometro (Ypsilon rosse)' }
+    };
+
+    const customPhotoUrls = {};
+
+    function getPhotoSrc(slotKey) {
+      return customPhotoUrls[slotKey] || PHOTO_SLOTS[slotKey]?.file || '';
+    }
+
+    function getSubtlePhotoBackdrop(slotKey) {
+      const src = getPhotoSrc(slotKey);
+      return `
+        <div class="pointer-events-none absolute inset-0 overflow-hidden rounded-2xl select-none bg-white" aria-hidden="true">
+          <img src="${src}" alt="" onerror="this.style.display='none'"
+            class="w-full h-full object-cover object-center opacity-25 mix-blend-multiply transition-opacity duration-300" />
+          <div class="absolute inset-0 bg-gradient-to-r from-white/90 via-white/65 to-white/40"></div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // DIZIONARIO NOMI ITALIANI PER RICONOSCIMENTO AUTOMATICO GENERE (M/F)
+    // =========================================================================
+    const FEMALE_NAMES = new Set([
+      'silvia','marianna','eleonora','rebecca','irene','vittoria','chiara','giulia','francesca','sara',
+      'laura','martina','elena','anna','sofia','alice','giorgia','greta','aurora','beatrice','camilla',
+      'carlotta','alessia','valentina','federica','elisa','roberta','paola','simona','monica','barbara',
+      'cristina','daniela','emanuela','gabriella','giovanna','lucia','marta','michela','nadia','nicole',
+      'noemi','patrizia','raffaella','sabrina','serena','sonia','stefania','teresa','veronica','claudia',
+      'debora','deborah','ilaria','lisa','ludovica','margherita','miriam','rossella','tiziana','valeria',
+      'arianna','benedetta','bianca','cecilia','costanza','diletta','ester','eva','fabiana','flavia',
+      'gaia','ginevra','gloria','jessica','katiuscia','letizia','linda','loredana','lucrezia','manuela',
+      'marcella','marina','matilde','melissa','milena','natalia','olivia','ornella','pamela','rachele',
+      'rosanna','samantha','sandra','selena','susanna','tamara','tatiana','vanessa','virginia','viviana'
+    ]);
+
+    const MALE_EXCEPTIONS = new Set([
+      'andrea','luca','simone','mattia','nicola','elvis','elvi','alex','sasha','gabriele','emanuele',
+      'michele','daniele','samuele','raffaele','gioele','giuseppe','davide','cesare','salvatore'
+    ]);
+
+    function detectGender(fullName) {
+      const tokens = fullName.trim().split(/\s+/);
+      let firstName = tokens[tokens.length - 1].toLowerCase().replace(/[^a-zàèéìòù]/g, '');
+      for (const tok of tokens) {
+        if (tok !== tok.toUpperCase() && tok.length > 1) {
+          firstName = tok.toLowerCase().replace(/[^a-zàèéìòù]/g, '');
+          break;
+        }
+      }
+      if (MALE_EXCEPTIONS.has(firstName)) return 'M';
+      if (FEMALE_NAMES.has(firstName)) return 'F';
+      if (firstName.endsWith('a') && !['luca','andrea','mattia','nicola','elia','tobia','enea','isaia','geremia'].includes(firstName)) {
+        return 'F';
+      }
+      return 'M';
+    }
+
+    // =========================================================================
+    // PARSER PDF CONTRATTO FORMATIVO (PAGINA 3+)
+    // =========================================================================
+    async function parseContrattoFormativoPDF(file) {
+      const arrayBuffer = await file.arrayBuffer();
+      const pdf = await window.pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+      let pdfDateISO = null;
+      let pdfDateRaw = null;
+      const rawLines = [];
+
+      for (let pageNum = 3; pageNum <= pdf.numPages; pageNum++) {
+        const page = await pdf.getPage(pageNum);
+        const textContent = await page.getTextContent();
+        const items = textContent.items.filter(it => it.str && it.str.trim().length > 0);
+        items.sort((a, b) => {
+          const yDiff = Math.abs(b.transform[5] - a.transform[5]);
+          if (yDiff > 5) return b.transform[5] - a.transform[5];
+          return a.transform[4] - b.transform[4];
+        });
+
+        const groupedRows = [];
+        for (const item of items) {
+          const y = item.transform[5];
+          const existing = groupedRows.find(r => Math.abs(r.y - y) <= 5);
+          if (existing) {
+            existing.chunks.push({ x: item.transform[4], text: item.str });
+          } else {
+            groupedRows.push({ y, chunks: [{ x: item.transform[4], text: item.str }] });
+          }
+        }
+
+        for (const row of groupedRows) {
+          row.chunks.sort((a, b) => a.x - b.x);
+          const fullLineText = row.chunks.map(c => c.text).join(' ').replace(/\s+/g, ' ').trim();
+          rawLines.push(fullLineText);
+
+          if (!pdfDateISO) {
+            const normalizedForDate = fullLineText.replace(/(\d)\s+(\d)/g, '$1$2').replace(/\s*\/\s*/g, '/');
+            const dateMatch = normalizedForDate.match(/Data\s+(\d{1,2})\/(\d{1,2})\/(\d{4})/i);
+            if (dateMatch) {
+              const dd = dateMatch[1].padStart(2, '0');
+              const mm = dateMatch[2].padStart(2, '0');
+              const yyyy = dateMatch[3];
+              pdfDateRaw = `${dd}/${mm}/${yyyy}`;
+              pdfDateISO = `${yyyy}-${mm}-${dd}`;
+            }
+          }
+        }
+      }
+
+      const excludedKeywords = [
+        'CONSEPI', 'CONTRATTO', 'FORMATIVO', 'FIRMA', 'DIREZIONE', 'RESPONSABILE',
+        'AZIENDA', 'ALLIEVI', 'NEOPATENTATI', 'PRIVATI', 'GROUP', 'AUTOMOTIVE',
+        'SOLUTIONS', 'ITALY', 'ITALIA', 'AKKODIS', 'TEORESI', 'ROSSI', 'AMMINISTRATORE',
+        'UNICO', 'PAG.', 'M_CONTRATTO', 'DATA', 'CORSO', 'PROGETTO', 'ANNO'
+      ];
+
+      const participants = [];
+      const seenNames = new Set();
+
+      for (const line of rawLines) {
+        let cleaned = line
+          .replace(/[.\u2026_\-]{2,}/g, ' ')
+          .replace(/\s+[.\u2026_]+\s*/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+
+        if (!cleaned || cleaned.length < 4) continue;
+        const upperCheck = cleaned.toUpperCase();
+        if (excludedKeywords.some(kw => upperCheck.includes(kw))) continue;
+
+        const nameRegex = /^([A-ZÀÈÉÌÒÙ'’]{2,}(?:\s+[A-ZÀÈÉÌÒÙ'’]{2,})*)\s+([A-ZÀÈÉÌÒÙ][a-zàèéìòù'’]+(?:\s+[a-zàèéìòùA-ZÀÈÉÌÒÙ'’]+)*)$/;
+        const match = cleaned.match(nameRegex);
+
+        if (match) {
+          const surname = match[1].trim();
+          let givenName = match[2].trim();
+          givenName = givenName.replace(/\b([A-ZÀÈÉÌÒÙ][a-zàèéìòù]{0,4})\s+([a-zàèéìòù]{2,})\b/g, '$1$2');
+          const fullName = `${surname} ${givenName}`;
+          if (!seenNames.has(fullName.toUpperCase())) {
+            seenNames.add(fullName.toUpperCase());
+            participants.push({
+              id: crypto.randomUUID(),
+              name: fullName,
+              gender: detectGender(fullName),
+              rawTimeMs: null,
+              cones: 0,
+              wrongLane: false,
+              laps: []
+            });
+          }
+        }
+      }
+
+      return { pdfDateISO, pdfDateRaw, participants, rawLines };
+    }
+
+    // =========================================================================
+    // FORMATTAZIONE TEMPI & MOTORE CLASSIFICA CON EX AEQUO
+    // =========================================================================
+    function formatTimeMs(ms, showDecimals = true) {
+      if (ms === null || ms === undefined || isNaN(ms)) return '--:--.--';
+      const totalSeconds = ms / 1000;
+      const mins = Math.floor(totalSeconds / 60);
+      const secs = Math.floor(totalSeconds % 60);
+      const hundredths = Math.floor((ms % 1000) / 10);
+      if (mins > 0) {
+        return showDecimals
+          ? `${mins}:${String(secs).padStart(2, '0')}.${String(hundredths).padStart(2, '0')}`
+          : `${mins}:${String(secs).padStart(2, '0')}`;
+      }
+      return showDecimals
+        ? `${secs}.${String(hundredths).padStart(2, '0')}″`
+        : `${secs}″`;
+    }
+
+    function computeParticipantTotalMs(p, rules) {
+      if (p.rawTimeMs === null || p.rawTimeMs === undefined) return null;
+      const conePenMs = (p.cones || 0) * (rules.conePenaltySec || 10) * 1000;
+      const lanePenMs = p.wrongLane ? (rules.wrongLanePenaltySec || 5) * 1000 : 0;
+      return p.rawTimeMs + conePenMs + lanePenMs;
+    }
+
+    function computeRanking(participants, { mode = 'total', genderFilter = 'ALL' }, rules) {
+      const filtered = participants.filter(p => {
+        if (p.rawTimeMs === null || p.rawTimeMs === undefined) return false;
+        if (genderFilter === 'F' && p.gender !== 'F') return false;
+        return true;
+      });
+
+      const mapped = filtered.map(p => {
+        const totalMs = computeParticipantTotalMs(p, rules);
+        const sortMs = mode === 'pure' ? p.rawTimeMs : totalMs;
+        return { ...p, totalMs, sortMs };
+      });
+
+      mapped.sort((a, b) => a.sortMs - b.sortMs);
+
+      let currentPos = 1;
+      for (let i = 0; i < mapped.length; i++) {
+        if (i > 0 && mapped[i].sortMs === mapped[i - 1].sortMs) {
+          mapped[i].position = mapped[i - 1].position;
+        } else {
+          currentPos = i + 1;
+          mapped[i].position = currentPos;
+        }
+      }
+      return mapped;
+    }
+
+    // =========================================================================
+    // GENERATORE SLIDE FULL HD 1920x1080 JPG
+    // =========================================================================
+    function renderSlideToCanvas(canvas, { session, ranking, title, subtitle, pageIndex = 1, totalPages = 1 }) {
+      canvas.width = 1920;
+      canvas.height = 1080;
+      const ctx = canvas.getContext('2d');
+
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, 1920, 1080);
+
+      // Filigrana triangolo stradale
+      ctx.save();
+      ctx.translate(1690, 620);
+      ctx.strokeStyle = 'rgba(17, 24, 39, 0.045)';
+      ctx.lineWidth = 34;
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(0, -240);
+      ctx.lineTo(250, 190);
+      ctx.lineTo(-250, 190);
+      ctx.closePath();
+      ctx.stroke();
+      ctx.restore();
+
+      // Barra superiore verde MotorOasi
+      ctx.fillStyle = '#339966';
+      ctx.fillRect(0, 0, 1920, 175);
+
+      // Logo MotorOasi Piemonte a sinistra
+      ctx.save();
+      ctx.translate(65, 22);
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 5;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(10, 68);
+      ctx.bezierCurveTo(22, 18, 92, 6, 152, 14);
+      ctx.bezierCurveTo(172, 17, 180, 34, 198, 42);
+      ctx.bezierCurveTo(214, 48, 228, 40, 242, 28);
+      ctx.lineTo(278, 4);
+      ctx.lineTo(318, 44);
+      ctx.stroke();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'italic bold 50px Georgia, serif';
+      ctx.fillText('MotorOasi', 12, 82);
+      ctx.font = 'bold 21px Georgia, serif';
+      ctx.fillText('Piemonte', 210, 102);
+      ctx.font = 'italic 600 13px Inter, sans-serif';
+      ctx.fillText('CENTRO DI GUIDA SICURA', 16, 122);
+      ctx.restore();
+
+      // Separatore verticale centrale
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(455, 32);
+      ctx.lineTo(455, 143);
+      ctx.stroke();
+
+      // Titolo & sottotitolo a destra
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '800 42px Inter, sans-serif';
+      ctx.fillText(title.toUpperCase(), 1855, 76);
+
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+      ctx.font = '600 21px Inter, sans-serif';
+      const pageLabel = totalPages > 1 ? `  •  PAG. ${pageIndex}/${totalPages}` : '';
+      ctx.fillText(`${subtitle}  •  ${formatDateIT(session.date)}${pageLabel}`, 1855, 118);
+      ctx.textAlign = 'left';
+
+      // Intestazione tabella
+      const startY = 215;
+      ctx.fillStyle = '#f3f4f6';
+      ctx.beginPath();
+      ctx.roundRect(70, startY, 1780, 52, 12);
+      ctx.fill();
+
+      ctx.fillStyle = '#4b5563';
+      ctx.font = '700 20px Inter, sans-serif';
+      ctx.fillText('POS.', 105, startY + 33);
+      ctx.fillText('ALLIEVO / PARTECIPANTE', 235, startY + 33);
+      ctx.fillText('TEMPO PURO', 1140, startY + 33);
+      ctx.fillText('PENALITÀ', 1400, startY + 33);
+      ctx.textAlign = 'right';
+      ctx.fillText('TEMPO FINALE', 1815, startY + 33);
+      ctx.textAlign = 'left';
+
+      if (ranking.length === 0) {
+        ctx.fillStyle = '#6b7280';
+        ctx.font = '600 32px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('Nessun tempo registrato per questa categoria.', 960, 560);
+        ctx.textAlign = 'left';
+        return;
+      }
+
+      const maxRows = 15;
+      const visible = ranking.slice(0, maxRows);
+      const availHeight = 760;
+      const rowH = Math.min(54, Math.floor(availHeight / Math.max(visible.length, 8)));
+
+      visible.forEach((p, idx) => {
+        const y = startY + 64 + idx * rowH;
+        const isTop3 = p.position <= 3;
+
+        ctx.fillStyle = idx % 2 === 0 ? '#ffffff' : '#f9fafb';
+        ctx.fillRect(70, y, 1780, rowH - 4);
+
+        if (isTop3) {
+          ctx.fillStyle = p.position === 1 ? '#339966' : (p.position === 2 ? '#6b7280' : '#b45309');
+          ctx.fillRect(70, y, 8, rowH - 4);
+        }
+
+        ctx.fillStyle = isTop3 ? '#339966' : '#e5e7eb';
+        ctx.beginPath();
+        ctx.roundRect(96, y + 6, 72, rowH - 16, 10);
+        ctx.fill();
+
+        ctx.fillStyle = isTop3 ? '#ffffff' : '#111827';
+        ctx.font = '800 22px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(`${p.position}°`, 132, y + rowH / 2 + 6);
+        ctx.textAlign = 'left';
+
+        ctx.fillStyle = '#111827';
+        ctx.font = isTop3 ? '800 25px Inter, sans-serif' : '600 23px Inter, sans-serif';
+        ctx.fillText(p.name, 235, y + rowH / 2 + 7);
+
+        ctx.fillStyle = '#4b5563';
+        ctx.font = '600 22px "JetBrains Mono", monospace';
+        ctx.fillText(formatTimeMs(p.rawTimeMs), 1140, y + rowH / 2 + 7);
+
+        const penSec = ((p.cones || 0) * session.rules.conePenaltySec) + (p.wrongLane ? session.rules.wrongLanePenaltySec : 0);
+        ctx.fillStyle = penSec > 0 ? '#dc2626' : '#9ca3af';
+        ctx.font = '700 21px Inter, sans-serif';
+        ctx.fillText(penSec > 0 ? `+${penSec}s` : '—', 1400, y + rowH / 2 + 7);
+
+        ctx.fillStyle = isTop3 ? '#339966' : '#111827';
+        ctx.font = '800 26px "JetBrains Mono", monospace';
+        ctx.textAlign = 'right';
+        ctx.fillText(formatTimeMs(p.totalMs), 1815, y + rowH / 2 + 8);
+        ctx.textAlign = 'left';
+      });
+    }
+
+    function formatDateIT(isoDate) {
+      if (!isoDate) return '';
+      const parts = isoDate.split('-');
+      if (parts.length !== 3) return isoDate;
+      return `${parts[2]}/${parts[1]}/${parts[0]}`;
+    }
+
+    function getTodayISO() {
+      const now = new Date();
+      return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const colors = {
+        success: 'bg-[#339966] text-white border-[#287a52]',
+        error: 'bg-red-600 text-white border-red-700',
+        warning: 'bg-amber-500 text-white border-amber-600',
+        info: 'bg-gray-900 text-white border-gray-800'
+      };
+      el.className = `pointer-events-auto px-4 py-3 rounded-2xl border shadow-lg text-sm font-semibold flex items-center justify-between gap-3 transition-all ${colors[type] || colors.info}`;
+      el.innerHTML = `<span>${message}</span>`;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        setTimeout(() => el.remove(), 250);
+      }, 3600);
+    }
+
+    // =========================================================================
+    // INIZIALIZZAZIONE FIREBASE (PRODUZIONE O ANTEPRIMA)
+    // =========================================================================
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'motoroasi-slalom-prod';
+    let db = null;
+    let auth = null;
+    let useCloud = false;
+
+    try {
+      const activeConfig = PRODUCTION_FIREBASE_CONFIG || (typeof __firebase_config !== 'undefined' && __firebase_config ? JSON.parse(__firebase_config) : null);
+      if (activeConfig) {
+        const fbApp = initializeApp(activeConfig);
+        auth = getAuth(fbApp);
+        db = getFirestore(fbApp);
+        useCloud = true;
+      }
+    } catch (e) {
+      useCloud = false;
+    }
+
+    // =========================================================================
+    // STATO APPLICAZIONE
+    // =========================================================================
+    const state = {
+      user: null,
+      instructor: null,
+      selectedLoginInstructor: INSTRUCTORS[0].id,
+      rememberMe: true,
+      view: 'login',
+      sessions: [],
+      activeSessionId: null,
+      selectedParticipantId: null,
+      draftSession: null,
+      resultTab: 'total',
+      reportEmail: localStorage.getItem(REPORT_EMAIL_KEY) || '',
+      timer: {
+        running: false,
+        startTimestamp: null,
+        accumulatedMs: 0,
+        laps: [],
+        intervalId: null
+      }
+    };
+
+    function loadLocalSessions() {
+      try {
+        const raw = localStorage.getItem(LOCAL_SESSIONS_KEY);
+        return raw ? JSON.parse(raw) : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function saveLocalSessions(list) {
+      try {
+        localStorage.setItem(LOCAL_SESSIONS_KEY, JSON.stringify(list));
+      } catch {}
+    }
+
+    // =========================================================================
+    // CONTROLLER PRINCIPALE APP
+    // =========================================================================
+    window.app = {
+      init() {
+        if (useCloud && auth) {
+          onAuthStateChanged(auth, (user) => {
+            if (user && user.email) {
+              state.user = user;
+              state.instructor = getInstructorByEmail(user.email) || { id: user.email, name: user.email, initials: 'MO' };
+              if (state.view === 'login') state.view = 'dashboard';
+              this.syncCloudListener();
+            } else {
+              state.user = null;
+              state.instructor = null;
+              state.view = 'login';
+            }
+            render();
+          });
+        }
+        render();
+      },
+
+      syncCloudListener() {
+        if (!useCloud || !db || !state.user) return;
+        try {
+          const collectionPath = PRODUCTION_FIREBASE_CONFIG
+            ? collection(db, 'slalom_sessions')
+            : collection(db, 'artifacts', appId, 'public', 'data', 'slalom_sessions');
+
+          onSnapshot(collectionPath, (snap) => {
+            const list = [];
+            snap.forEach(d => list.push({ id: d.id, ...d.data() }));
+            list.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+            state.sessions = list;
+            saveLocalSessions(list);
+            render();
+          }, () => {
+            state.sessions = loadLocalSessions();
+            render();
+          });
+        } catch {}
+      },
+
+      selectInstructorCard(id) {
+        state.selectedLoginInstructor = id;
+        const input = document.getElementById('login-username');
+        if (input) input.value = id;
+        render();
+      },
+
+      async handleLogin(e) {
+        e.preventDefault();
+        const usernameVal = (document.getElementById('login-username')?.value || '').trim();
+        const passwordVal = (document.getElementById('login-password')?.value || '').trim();
+        const rememberVal = document.getElementById('login-remember')?.checked ?? true;
+        state.rememberMe = rememberVal;
+
+        if (!usernameVal || !passwordVal) {
+          showToast('Inserisci Nome Utente e Password.', 'error');
+          return;
+        }
+
+        const emailForFirebase = usernameToFirebaseEmail(usernameVal);
+
+        if (useCloud && auth) {
+          try {
+            await setPersistence(auth, rememberVal ? browserLocalPersistence : browserSessionPersistence);
+            const cred = await signInWithEmailAndPassword(auth, emailForFirebase, passwordVal);
+            state.user = cred.user;
+            state.instructor = getInstructorByEmail(emailForFirebase) || { id: usernameVal, name: usernameVal, initials: 'MO' };
+            state.view = 'dashboard';
+            this.syncCloudListener();
+            showToast(`Benvenuto ${state.instructor.name}`, 'success');
+            render();
+          } catch (err) {
+            showToast('Nome Utente o Password non validi.', 'error');
+          }
+        } else {
+          showToast('Configura prima Firebase nel codice per abilitare il login cloud.', 'warning');
+        }
+      },
+
+      async logout() {
+        this.stopTimerLoop();
+        if (useCloud && auth) {
+          try { await signOut(auth); } catch {}
+        }
+        state.user = null;
+        state.instructor = null;
+        state.view = 'login';
+        render();
+      },
+
+      navigate(viewName, sessionId = null) {
+        if (viewName !== 'timing') this.stopTimerLoop();
+        state.view = viewName;
+        if (sessionId) state.activeSessionId = sessionId;
+
+        if (viewName === 'new-course') {
+          state.draftSession = {
+            date: getTodayISO(),
+            title: 'Corso Guida Sicura',
+            rules: { conePenaltySec: 10, wrongLanePenaltySec: 5 },
+            participants: [],
+            pdfCheck: null
+          };
+        }
+
+        if (viewName === 'timing') {
+          const sess = this.getActiveSession();
+          if (sess && sess.participants.length > 0) {
+            const nextPending = sess.participants.find(p => p.rawTimeMs === null);
+            state.selectedParticipantId = nextPending ? nextPending.id : sess.participants[0].id;
+            this.resetTimerState();
+          }
+        }
+        render();
+      },
+
+      getActiveSession() {
+        return state.sessions.find(s => s.id === state.activeSessionId) || null;
+      },
+
+      async persistSession(sessionObj) {
+        const idx = state.sessions.findIndex(s => s.id === sessionObj.id);
+        if (idx >= 0) state.sessions[idx] = sessionObj;
+        else state.sessions.unshift(sessionObj);
+        state.sessions.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+        saveLocalSessions(state.sessions);
+
+        if (useCloud && db && state.user) {
+          try {
+            const docRef = PRODUCTION_FIREBASE_CONFIG
+              ? doc(db, 'slalom_sessions', sessionObj.id)
+              : doc(db, 'artifacts', appId, 'public', 'data', 'slalom_sessions', sessionObj.id);
+            await setDoc(docRef, sessionObj);
+          } catch {}
+        }
+      },
+
+      async deleteSession(sessionId) {
+        state.sessions = state.sessions.filter(s => s.id !== sessionId);
+        saveLocalSessions(state.sessions);
+        if (useCloud && db && state.user) {
+          try {
+            const docRef = PRODUCTION_FIREBASE_CONFIG
+              ? doc(db, 'slalom_sessions', sessionId)
+              : doc(db, 'artifacts', appId, 'public', 'data', 'slalom_sessions', sessionId);
+            await deleteDoc(docRef);
+          } catch {}
+        }
+        showToast('Sessione eliminata.', 'info');
+        render();
+      },
+
+      // --- NUOVO CORSO & PDF ---
+      updateDraftField(field, value) {
+        if (!state.draftSession) return;
+        if (field === 'conePenaltySec' || field === 'wrongLanePenaltySec') {
+          state.draftSession.rules[field] = Math.max(0, Number(value) || 0);
+        } else {
+          state.draftSession[field] = value;
+        }
+        if (state.draftSession.pdfCheck && state.draftSession.pdfCheck.pdfDateISO) {
+          state.draftSession.pdfCheck.matches = (state.draftSession.pdfCheck.pdfDateISO === state.draftSession.date);
+        }
+        render();
+      },
+
+      async handlePdfUpload(event) {
+        const file = event.target.files[0];
+        if (!file || !state.draftSession) return;
+        try {
+          showToast('Lettura Contratto Formativo in corso...', 'info');
+          const res = await parseContrattoFormativoPDF(file);
+          const matches = res.pdfDateISO ? (res.pdfDateISO === state.draftSession.date) : null;
+          state.draftSession.participants = res.participants;
+          state.draftSession.pdfCheck = {
+            fileName: file.name,
+            pdfDateISO: res.pdfDateISO,
+            pdfDateRaw: res.pdfDateRaw,
+            matches,
+            count: res.participants.length,
+            rawLines: res.rawLines
+          };
+          const fCount = res.participants.filter(p => p.gender === 'F').length;
+          const mCount = res.participants.length - fCount;
+          showToast(`Importati ${res.participants.length} allievi (${mCount} Uomini, ${fCount} Donne)`, 'success');
+          render();
+        } catch (err) {
+          showToast('Errore nella lettura del PDF. Verifica il file.', 'error');
+        }
+      },
+
+      alignSessionDateToPdf() {
+        if (state.draftSession?.pdfCheck?.pdfDateISO) {
+          state.draftSession.date = state.draftSession.pdfCheck.pdfDateISO;
+          state.draftSession.pdfCheck.matches = true;
+          showToast(`Data sessione allineata al ${state.draftSession.pdfCheck.pdfDateRaw}`, 'success');
+          render();
+        }
+      },
+
+      toggleDraftGender(pId) {
+        const p = state.draftSession?.participants.find(x => x.id === pId);
+        if (p) {
+          p.gender = p.gender === 'F' ? 'M' : 'F';
+          render();
+        }
+      },
+
+      removeDraftParticipant(pId) {
+        if (!state.draftSession) return;
+        state.draftSession.participants = state.draftSession.participants.filter(x => x.id !== pId);
+        render();
+      },
+
+      addManualParticipant() {
+        const input = document.getElementById('manual-participant-name');
+        const genderSel = document.getElementById('manual-participant-gender');
+        const val = (input?.value || '').trim();
+        if (!val || !state.draftSession) return;
+        state.draftSession.participants.push({
+          id: crypto.randomUUID(),
+          name: val,
+          gender: genderSel?.value || detectGender(val),
+          rawTimeMs: null,
+          cones: 0,
+          wrongLane: false,
+          laps: []
+        });
+        input.value = '';
+        render();
+      },
+
+      async createCourseSession() {
+        if (!state.draftSession || state.draftSession.participants.length === 0) {
+          showToast('Inserisci o importa almeno un partecipante.', 'error');
+          return;
+        }
+        const newSess = {
+          id: `sess_${Date.now()}`,
+          date: state.draftSession.date,
+          title: state.draftSession.title.trim() || 'Corso Guida Sicura',
+          instructor: state.instructor?.name || 'Staff MotorOasi',
+          rules: { ...state.draftSession.rules },
+          participants: state.draftSession.participants
+        };
+        await this.persistSession(newSess);
+        state.activeSessionId = newSess.id;
+        showToast('Sessione creata! Pronta per la prova pomeridiana.', 'success');
+        this.navigate('timing', newSess.id);
+      },
+
+      // --- CRONOMETRO TOUCH IN PISTA ---
+      selectPilot(pilotId) {
+        if (state.timer.running) {
+          showToast('Ferma il cronometro prima di cambiare pilota.', 'warning');
+          return;
+        }
+        state.selectedParticipantId = pilotId;
+        const sess = this.getActiveSession();
+        const pilot = sess?.participants.find(p => p.id === pilotId);
+        state.timer.accumulatedMs = pilot?.rawTimeMs || 0;
+        state.timer.laps = pilot?.laps ? [...pilot.laps] : [];
+        state.timer.startTimestamp = null;
+        render();
+      },
+
+      getCurrentTimerMs() {
+        if (!state.timer.running || !state.timer.startTimestamp) {
+          return state.timer.accumulatedMs;
+        }
+        return state.timer.accumulatedMs + (performance.now() - state.timer.startTimestamp);
+      },
+
+      toggleStartStop() {
+        if (state.timer.running) {
+          state.timer.accumulatedMs = this.getCurrentTimerMs();
+          state.timer.running = false;
+          state.timer.startTimestamp = null;
+          this.stopTimerLoop();
+        } else {
+          state.timer.running = true;
+          state.timer.startTimestamp = performance.now();
+          this.startTimerLoop();
+        }
+        render();
+      },
+
+      recordLap() {
+        if (!state.timer.running) return;
+        const nowMs = Math.round(this.getCurrentTimerMs());
+        state.timer.laps.push(nowMs);
+        showToast(`Parziale ${state.timer.laps.length}: ${formatTimeMs(nowMs)}`, 'info');
+        render();
+      },
+
+      resetTimerState() {
+        this.stopTimerLoop();
+        state.timer.running = false;
+        state.timer.startTimestamp = null;
+        state.timer.accumulatedMs = 0;
+        state.timer.laps = [];
+        render();
+      },
+
+      startTimerLoop() {
+        this.stopTimerLoop();
+        state.timer.intervalId = setInterval(() => {
+          const display = document.getElementById('live-timer-display');
+          if (display) {
+            display.textContent = formatTimeMs(this.getCurrentTimerMs());
+          }
+        }, 35);
+      },
+
+      stopTimerLoop() {
+        if (state.timer.intervalId) {
+          clearInterval(state.timer.intervalId);
+          state.timer.intervalId = null;
+        }
+      },
+
+      async adjustCones(delta) {
+        const sess = this.getActiveSession();
+        const pilot = sess?.participants.find(p => p.id === state.selectedParticipantId);
+        if (!pilot) return;
+        pilot.cones = Math.max(0, (pilot.cones || 0) + delta);
+        await this.persistSession(sess);
+        render();
+      },
+
+      async toggleWrongLane() {
+        const sess = this.getActiveSession();
+        const pilot = sess?.participants.find(p => p.id === state.selectedParticipantId);
+        if (!pilot) return;
+        pilot.wrongLane = !pilot.wrongLane;
+        await this.persistSession(sess);
+        render();
+      },
+
+      async savePilotRun() {
+        if (state.timer.running) {
+          this.toggleStartStop();
+        }
+        const sess = this.getActiveSession();
+        const pilot = sess?.participants.find(p => p.id === state.selectedParticipantId);
+        if (!pilot) return;
+
+        const finalMs = Math.round(this.getCurrentTimerMs());
+        if (finalMs <= 0) {
+          showToast('Avvia il cronometro prima di salvare il tempo.', 'warning');
+          return;
+        }
+
+        pilot.rawTimeMs = finalMs;
+        pilot.laps = [...state.timer.laps];
+        await this.persistSession(sess);
+
+        const allCompleted = sess.participants.every(p => p.rawTimeMs !== null);
+        if (allCompleted) {
+          showToast('TUTTI I PARTECIPANTI HANNO COMPLETATO LA PROVA!', 'success');
+        } else {
+          showToast(`Tempo salvato per ${pilot.name}: ${formatTimeMs(computeParticipantTotalMs(pilot, sess.rules))}`, 'success');
+          const nextPilot = sess.participants.find(p => p.rawTimeMs === null);
+          if (nextPilot) {
+            state.selectedParticipantId = nextPilot.id;
+            state.timer.accumulatedMs = 0;
+            state.timer.laps = [];
+          }
+        }
+        render();
+      },
+
+      // --- CLASSIFICHE, SLIDE JPG 1920x1080 & INVIO REPORT ---
+      setResultTab(tab) {
+        state.resultTab = tab;
+        render();
+      },
+
+      downloadCurrentSlide() {
+        const sess = this.getActiveSession();
+        if (!sess) return;
+        const tabMeta = {
+          total: { key: 'ufficiale', title: 'Classifica Assoluta Ufficiale', subtitle: 'TEMPO TOTALE COMPRENSIVO DI PENALITÀ', mode: 'total', gender: 'ALL' },
+          pure: { key: 'tempo_puro', title: 'Classifica Tempo Puro', subtitle: 'TEMPO SUL GIRO PULITO (SENZA PENALITÀ)', mode: 'pure', gender: 'ALL' },
+          female: { key: 'femminile', title: 'Classifica Femminile', subtitle: 'CATEGORIA DONNE • TEMPO TOTALE CON PENALITÀ', mode: 'total', gender: 'F' }
+        }[state.resultTab];
+
+        const fullList = computeRanking(sess.participants, { mode: tabMeta.mode, genderFilter: tabMeta.gender }, sess.rules);
+        const maxRows = 15;
+        const pages = Math.max(1, Math.ceil(fullList.length / maxRows));
+        const offCanvas = document.createElement('canvas');
+
+        for (let p = 0; p < pages; p++) {
+          const slice = fullList.slice(p * maxRows, (p + 1) * maxRows);
+          renderSlideToCanvas(offCanvas, {
+            session: sess,
+            ranking: slice,
+            title: tabMeta.title,
+            subtitle: tabMeta.subtitle,
+            pageIndex: p + 1,
+            totalPages: pages
+          });
+          const link = document.createElement('a');
+          link.download = `MotorOasi_${sess.date}_${tabMeta.key}_pag${p + 1}.jpg`;
+          link.href = offCanvas.toDataURL('image/jpeg', 0.94);
+          link.click();
+        }
+        showToast(`Scaricata slide Full HD 1920×1080 (${pages} pag.)`, 'success');
+      },
+
+      sendFullReportEmail() {
+        const sess = this.getActiveSession();
+        if (!sess) return;
+        const emailInput = document.getElementById('report-recipient-email');
+        const recipient = (emailInput ? emailInput.value : state.reportEmail).trim();
+        if (!recipient || !recipient.includes('@')) {
+          showToast('Inserisci un indirizzo email destinatario valido.', 'error');
+          return;
+        }
+
+        state.reportEmail = recipient;
+        localStorage.setItem(REPORT_EMAIL_KEY, recipient);
+
+        const configs = [
+          { key: 'ufficiale', title: 'Classifica Assoluta Ufficiale', subtitle: 'TEMPO TOTALE COMPRENSIVO DI PENALITÀ', mode: 'total', gender: 'ALL' },
+          { key: 'tempo_puro', title: 'Classifica Tempo Puro', subtitle: 'TEMPO SUL GIRO PULITO (SENZA PENALITÀ)', mode: 'pure', gender: 'ALL' },
+          { key: 'femminile', title: 'Classifica Femminile', subtitle: 'CATEGORIA DONNE • TEMPO TOTALE CON PENALITÀ', mode: 'total', gender: 'F' }
+        ];
+
+        const offCanvas = document.createElement('canvas');
+        const downloadedFiles = [];
+
+        configs.forEach(cfg => {
+          const fullList = computeRanking(sess.participants, { mode: cfg.mode, genderFilter: cfg.gender }, sess.rules);
+          const maxRows = 15;
+          const pages = Math.max(1, Math.ceil(fullList.length / maxRows));
+          for (let p = 0; p < pages; p++) {
+            const slice = fullList.slice(p * maxRows, (p + 1) * maxRows);
+            renderSlideToCanvas(offCanvas, {
+              session: sess,
+              ranking: slice,
+              title: cfg.title,
+              subtitle: cfg.subtitle,
+              pageIndex: p + 1,
+              totalPages: pages
+            });
+            const fileName = `MotorOasi_${sess.date}_${cfg.key}_pag${p + 1}.jpg`;
+            const link = document.createElement('a');
+            link.download = fileName;
+            link.href = offCanvas.toDataURL('image/jpeg', 0.94);
+            link.click();
+            downloadedFiles.push(fileName);
+          }
+        });
+
+        const subject = encodeURIComponent(`Report Slalom MotorOasi Piemonte – ${formatDateIT(sess.date)}`);
+        const body = encodeURIComponent(
+          `Buongiorno,\n\nin allegato le immagini delle classifiche del corso del ${formatDateIT(sess.date)} (${sess.title}):\n` +
+          downloadedFiles.map(f => `- ${f}`).join('\n') +
+          `\n\n(Le immagini sono state scaricate sul dispositivo e sono pronte da allegare).\n\nCordiali saluti,\nStaff MotorOasi Piemonte`
+        );
+
+        showToast(`Scaricate ${downloadedFiles.length} immagini report. Apertura email...`, 'success');
+        setTimeout(() => {
+          window.location.href = `mailto:${encodeURIComponent(recipient)}?subject=${subject}&body=${body}`;
+        }, 600);
+      },
+
+      openPhotoManager() {
+        const modal = document.getElementById('custom-modal');
+        document.getElementById('modal-title').textContent = 'Foto Sfondo MotorOasi';
+        document.getElementById('modal-message').innerHTML = `
+          <span class="block mb-3 text-xs text-[#555555]">Seleziona le tue foto per vederle subito sbiadite nelle schermate:</span>
+          <div class="space-y-2 text-left">
+            ${Object.entries(PHOTO_SLOTS).map(([key, info]) => `
+              <label class="flex items-center justify-between p-2.5 rounded-xl border border-gray-200 bg-gray-50 hover:bg-emerald-50/50 cursor-pointer">
+                <span class="text-xs font-bold text-[#222222]">${info.label}</span>
+                <span class="px-3 py-1 rounded-full bg-[#339966] text-white text-[11px] font-semibold">Scegli foto</span>
+                <input type="file" accept="image/*" class="hidden" onchange="app.setSlotPhoto('${key}', event)" />
+              </label>
+            `).join('')}
+          </div>
+        `;
+        document.getElementById('modal-input-wrapper').classList.add('hidden');
+        document.getElementById('modal-cancel').textContent = 'Chiudi';
+        document.getElementById('modal-confirm').classList.add('hidden');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+        document.getElementById('modal-cancel').onclick = () => {
+          document.getElementById('modal-confirm').classList.remove('hidden');
+          document.getElementById('modal-cancel').textContent = 'Annulla';
+          modal.classList.add('hidden');
+          modal.classList.remove('flex');
+        };
+      },
+
+      setSlotPhoto(slotKey, event) {
+        const file = event.target.files[0];
+        if (!file) return;
+        customPhotoUrls[slotKey] = URL.createObjectURL(file);
+        showToast(`Foto applicata a: ${PHOTO_SLOTS[slotKey].label}`, 'success');
+        render();
+      }
+    };
+
+    // =========================================================================
+    // VISTE UI
+    // =========================================================================
+    function renderLoginView() {
+      return `
+        <div class="max-w-lg mx-auto mt-2 sm:mt-6">
+          <div class="mo-card p-5 sm:p-7 relative overflow-hidden">
+            ${getSubtlePhotoBackdrop('login')}
+            <div class="relative z-10">
+              <div class="flex items-center justify-between mb-4">
+                <div>
+                  <span class="inline-block px-3 py-1 rounded-full bg-emerald-50 text-[#339966] text-xs font-bold uppercase tracking-wider mb-1">Area Riservata Staff</span>
+                  <h1 class="text-xl sm:text-2xl font-extrabold text-[#222222]">Accesso Istruttori</h1>
+                </div>
+                <button type="button" onclick="app.openPhotoManager()" title="Carica foto sfondo" class="p-2 rounded-full border border-gray-200 bg-white/80 text-gray-500 hover:text-[#339966]">
+                  <i data-lucide="image" class="w-4 h-4"></i>
+                </button>
+              </div>
+
+              <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">Seleziona il tuo profilo</label>
+              <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-56 overflow-y-auto pr-1 mb-4">
+                ${INSTRUCTORS.map(inst => {
+                  const active = state.selectedLoginInstructor === inst.id;
+                  return `
+                    <button type="button" onclick="app.selectInstructorCard('${inst.id}')"
+                      class="flex items-center gap-2 p-2 rounded-xl border text-left transition ${active ? 'border-[#339966] bg-emerald-50/90 ring-2 ring-[#339966]/20' : 'border-gray-200 bg-white/90 hover:border-gray-300'}">
+                      <span class="w-8 h-8 rounded-lg bg-[#c81e1e] text-white font-extrabold text-xs flex items-center justify-center shrink-0 shadow-xs">
+                        ${inst.initials}
+                      </span>
+                      <span class="text-xs font-bold text-[#222222] leading-tight truncate">${inst.name}</span>
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+
+              <form onsubmit="app.handleLogin(event)" class="space-y-3.5">
+                <div>
+                  <label class="block text-xs font-bold text-gray-600 mb-1">Nome Utente</label>
+                  <input id="login-username" type="text" value="${state.selectedLoginInstructor}" autocomplete="username"
+                    class="w-full px-4 py-3 rounded-xl border border-gray-300 bg-white/95 font-semibold text-[#222222] focus:outline-none focus:border-[#339966]" />
+                </div>
+
+                <div>
+                  <label class="block text-xs font-bold text-gray-600 mb-1">Password</label>
+                  <input id="login-password" type="password" placeholder="Inserisci la tua password" autocomplete="current-password"
+                    class="w-full px-4 py-3 rounded-xl border border-gray-300 bg-white/95 font-semibold text-[#222222] focus:outline-none focus:border-[#339966]" />
+                </div>
+
+                <label class="flex items-center gap-2.5 cursor-pointer select-none pt-1">
+                  <input id="login-remember" type="checkbox" ${state.rememberMe ? 'checked' : ''} class="w-4 h-4 accent-[#339966] rounded" />
+                  <span class="text-xs sm:text-sm font-medium text-gray-700">Resta collegato su questo smartphone</span>
+                </label>
+
+                <button type="submit" class="w-full mo-btn-primary py-3.5 text-base shadow-md flex items-center justify-center gap-2">
+                  <i data-lucide="lock" class="w-4 h-4"></i>
+                  <span>Accedi</span>
+                </button>
+              </form>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderDashboardView() {
+      return `
+        <div class="space-y-5">
+          <div class="mo-card p-5 sm:p-7 relative overflow-hidden">
+            ${getSubtlePhotoBackdrop('dashboard')}
+            <div class="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <h1 class="text-2xl sm:text-3xl font-extrabold text-[#222222]">Giornate Corso</h1>
+                <p class="text-sm text-gray-600 mt-1">Gestione prove slalom, penalità e classifiche ufficiali.</p>
+              </div>
+              <div class="flex flex-wrap gap-2.5">
+                <button onclick="app.navigate('new-course')" class="mo-btn-primary px-5 py-3 text-sm sm:text-base flex items-center gap-2 shadow-sm">
+                  <i data-lucide="plus-circle" class="w-5 h-5"></i>
+                  <span>Nuovo Corso</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          ${state.sessions.length === 0 ? `
+            <div class="mo-card p-8 text-center">
+              <p class="text-gray-500 font-medium mb-4">Nessuna giornata registrata in archivio.</p>
+              <button onclick="app.navigate('new-course')" class="mo-btn-outline px-6 py-2.5 text-sm">Crea la prima giornata</button>
+            </div>
+          ` : `
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              ${state.sessions.map(s => {
+                const completedCount = s.participants.filter(p => p.rawTimeMs !== null).length;
+                const totalCount = s.participants.length;
+                const isDone = totalCount > 0 && completedCount === totalCount;
+                return `
+                  <div class="mo-card p-5 flex flex-col justify-between gap-4 hover:border-[#339966]/50 transition">
+                    <div>
+                      <div class="flex items-center justify-between gap-2 mb-2">
+                        <span class="px-3 py-1 rounded-full bg-emerald-50 text-[#339966] text-xs font-extrabold">${formatDateIT(s.date)}</span>
+                        <span class="px-2.5 py-1 rounded-full text-xs font-bold ${isDone ? 'bg-emerald-100 text-[#287a52]' : 'bg-amber-50 text-amber-700'}">
+                          ${completedCount}/${totalCount} tempi
+                        </span>
+                      </div>
+                      <h3 class="text-lg font-bold text-[#222222]">${s.title}</h3>
+                      <p class="text-xs text-gray-500 mt-1">Cono: +${s.rules.conePenaltySec}s • Corsia errata: +${s.rules.wrongLanePenaltySec}s</p>
+                    </div>
+
+                    <div class="flex items-center gap-2 pt-2 border-t border-gray-100">
+                      <button onclick="app.navigate('timing', '${s.id}')" class="flex-1 mo-btn-primary py-2.5 px-3 text-xs sm:text-sm flex items-center justify-center gap-1.5">
+                        <i data-lucide="timer" class="w-4 h-4"></i>
+                        <span>Pista / Crono</span>
+                      </button>
+                      <button onclick="app.navigate('results', '${s.id}')" class="flex-1 mo-btn-outline py-2.5 px-3 text-xs sm:text-sm flex items-center justify-center gap-1.5">
+                        <i data-lucide="award" class="w-4 h-4"></i>
+                        <span>Classifiche</span>
+                      </button>
+                      <button onclick="app.deleteSession('${s.id}')" title="Elimina" class="p-2.5 rounded-full text-gray-400 hover:text-red-600 hover:bg-red-50 transition">
+                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                      </button>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          `}
+        </div>
+      `;
+    }
+
+    function renderNewCourseView() {
+      const d = state.draftSession;
+      if (!d) return '';
+      const fCount = d.participants.filter(p => p.gender === 'F').length;
+      const mCount = d.participants.length - fCount;
+
+      return `
+        <div class="space-y-5">
+          <div class="mo-card p-5 sm:p-6 relative overflow-hidden">
+            ${getSubtlePhotoBackdrop('newcourse')}
+            <div class="relative z-10">
+              <div class="flex items-center justify-between mb-4">
+                <h1 class="text-xl sm:text-2xl font-extrabold text-[#222222]">Nuovo Corso</h1>
+                <button onclick="app.navigate('dashboard')" class="text-xs font-bold text-gray-500 hover:text-[#222222]">← Indietro</button>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div>
+                  <label class="block text-xs font-bold text-gray-600 mb-1">Data Corso</label>
+                  <input type="date" value="${d.date}" onchange="app.updateDraftField('date', this.value)"
+                    class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 bg-white font-semibold text-sm" />
+                </div>
+                <div>
+                  <label class="block text-xs font-bold text-gray-600 mb-1">Titolo Sessione</label>
+                  <input type="text" value="${d.title}" onchange="app.updateDraftField('title', this.value)"
+                    class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 bg-white font-semibold text-sm" />
+                </div>
+                <div>
+                  <label class="block text-xs font-bold text-gray-600 mb-1">Penalità Cono (sec)</label>
+                  <input type="number" min="0" value="${d.rules.conePenaltySec}" onchange="app.updateDraftField('conePenaltySec', this.value)"
+                    class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 bg-white font-bold text-sm" />
+                </div>
+                <div>
+                  <label class="block text-xs font-bold text-gray-600 mb-1">Corsia Sbagliata (sec)</label>
+                  <input type="number" min="0" value="${d.rules.wrongLanePenaltySec}" onchange="app.updateDraftField('wrongLanePenaltySec', this.value)"
+                    class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 bg-white font-bold text-sm" />
+                </div>
+              </div>
+
+              <div class="mt-4">
+                <label class="flex flex-col sm:flex-row items-center justify-center gap-3 p-4 rounded-2xl border-2 border-dashed border-[#339966]/50 bg-emerald-50/50 hover:bg-emerald-50 cursor-pointer transition">
+                  <i data-lucide="file-text" class="w-6 h-6 text-[#339966]"></i>
+                  <div class="text-center sm:text-left">
+                    <span class="block text-sm font-extrabold text-[#222222]">Carica PDF "Contratto formativo"</span>
+                    <span class="block text-xs text-gray-600">Estrazione automatica nominativi da pag. 3+, genere M/F e verifica data</span>
+                  </div>
+                  <input type="file" accept="application/pdf" class="hidden" onchange="app.handlePdfUpload(event)" />
+                </label>
+              </div>
+
+              ${d.pdfCheck ? `
+                <div class="mt-4 p-4 rounded-2xl border ${d.pdfCheck.matches === false ? 'bg-amber-50 border-amber-300' : 'bg-emerald-50 border-emerald-200'}">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="text-sm font-bold text-[#222222]">
+                      Importati <span class="text-[#339966] font-extrabold">${d.participants.length} nominativi</span> (${mCount} Uomini, ${fCount} Donne)
+                      ${d.pdfCheck.pdfDateRaw ? ` • Data PDF: <strong>${d.pdfCheck.pdfDateRaw}</strong>` : ''}
+                    </div>
+                    ${d.pdfCheck.matches === false ? `
+                      <button type="button" onclick="app.alignSessionDateToPdf()" class="px-3.5 py-1.5 rounded-full bg-amber-600 text-white text-xs font-bold hover:bg-amber-700">
+                        Allinea data al ${d.pdfCheck.pdfDateRaw}
+                      </button>
+                    ` : ''}
+                  </div>
+                </div>
+              ` : ''}
+            </div>
+          </div>
+
+          <div class="mo-card p-5">
+            <div class="flex flex-col sm:flex-row gap-2 mb-4">
+              <input id="manual-participant-name" type="text" placeholder="Aggiungi allievo (es. ROSSI Marco)"
+                class="flex-1 px-4 py-2.5 rounded-xl border border-gray-300 text-sm font-medium" />
+              <select id="manual-participant-gender" class="px-3 py-2.5 rounded-xl border border-gray-300 text-sm font-bold bg-white">
+                <option value="M">Uomo (M)</option>
+                <option value="F">Donna (F)</option>
+              </select>
+              <button type="button" onclick="app.addManualParticipant()" class="mo-btn-outline px-5 py-2.5 text-sm">Aggiungi</button>
+            </div>
+
+            ${d.participants.length > 0 ? `
+              <div class="divide-y divide-gray-100 max-h-80 overflow-y-auto mb-5">
+                ${d.participants.map((p, i) => `
+                  <div class="py-2.5 flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                      <span class="text-xs font-bold text-gray-400 w-5">${i + 1}.</span>
+                      <span class="text-sm font-bold text-[#222222] truncate">${p.name}</span>
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                      <button type="button" onclick="app.toggleDraftGender('${p.id}')"
+                        class="px-3 py-1 rounded-full text-xs font-extrabold ${p.gender === 'F' ? 'bg-pink-100 text-pink-700' : 'bg-sky-100 text-sky-700'}">
+                        ${p.gender === 'F' ? 'Donna (F)' : 'Uomo (M)'}
+                      </button>
+                      <button type="button" onclick="app.removeDraftParticipant('${p.id}')" class="p-1.5 text-gray-400 hover:text-red-600">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                      </button>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+              <button type="button" onclick="app.createCourseSession()" class="w-full mo-btn-primary py-3.5 text-base shadow-md">
+                Conferma Lista e Vai in Pista →
+              </button>
+            ` : `
+              <p class="text-center text-sm text-gray-400 py-6">Carica il PDF del contratto formativo o aggiungi i nomi manualmente.</p>
+            `}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderTimingView() {
+      const sess = app.getActiveSession();
+      if (!sess) return '';
+      const pilot = sess.participants.find(p => p.id === state.selectedParticipantId) || sess.participants[0];
+      const allCompleted = sess.participants.length > 0 && sess.participants.every(p => p.rawTimeMs !== null);
+      const completedCount = sess.participants.filter(p => p.rawTimeMs !== null).length;
+
+      const currentMs = app.getCurrentTimerMs();
+      const penSec = ((pilot?.cones || 0) * sess.rules.conePenaltySec) + (pilot?.wrongLane ? sess.rules.wrongLanePenaltySec : 0);
+      const previewTotalMs = currentMs > 0 ? Math.round(currentMs) + penSec * 1000 : null;
+
+      return `
+        <div class="space-y-4">
+          ${allCompleted ? `
+            <div class="p-4 rounded-2xl bg-[#339966] text-white shadow-md flex flex-col sm:flex-row items-center justify-between gap-3">
+              <div class="flex items-center gap-2.5">
+                <i data-lucide="check-circle-2" class="w-6 h-6 shrink-0"></i>
+                <span class="font-bold text-sm sm:text-base">Prova completata! Tutti i ${sess.participants.length} allievi hanno un tempo assegnato.</span>
+              </div>
+              <button onclick="app.navigate('results', '${sess.id}')" class="px-5 py-2 rounded-full bg-white text-[#339966] font-extrabold text-sm shadow-xs shrink-0">
+                Vedi Classifiche →
+              </button>
+            </div>
+          ` : ''}
+
+          <div class="mo-card p-3.5">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-extrabold text-gray-500 uppercase tracking-wider">Seleziona Allievo (${completedCount}/${sess.participants.length})</span>
+              <button onclick="app.navigate('results', '${sess.id}')" class="text-xs font-bold text-[#339966] hover:underline">Classifiche →</button>
+            </div>
+            <div class="flex gap-2 overflow-x-auto pb-1.5">
+              ${sess.participants.map(p => {
+                const isSel = pilot && p.id === pilot.id;
+                const hasTime = p.rawTimeMs !== null;
+                return `
+                  <button onclick="app.selectPilot('${p.id}')"
+                    class="px-3.5 py-2 rounded-xl border text-left shrink-0 transition ${isSel ? 'border-[#339966] bg-[#339966] text-white shadow-xs' : (hasTime ? 'border-emerald-200 bg-emerald-50/70 text-[#222222]' : 'border-gray-200 bg-white text-[#222222]')}">
+                    <div class="text-xs font-extrabold whitespace-nowrap">${p.name}</div>
+                    <div class="text-[11px] font-mono-timer ${isSel ? 'text-white/90' : (hasTime ? 'text-[#339966] font-bold' : 'text-gray-400')}">
+                      ${hasTime ? formatTimeMs(computeParticipantTotalMs(p, sess.rules)) : 'In attesa'}
+                    </div>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          </div>
+
+          ${pilot ? `
+            <div class="mo-card p-5 sm:p-7 relative overflow-hidden">
+              ${getSubtlePhotoBackdrop('pista')}
+              <div class="relative z-10">
+                <div class="flex items-center justify-between mb-2">
+                  <div>
+                    <span class="text-xs font-bold text-[#339966] uppercase">In Pista Ora</span>
+                    <h2 class="text-xl sm:text-2xl font-extrabold text-[#222222]">${pilot.name}</h2>
+                  </div>
+                  <span class="px-3 py-1 rounded-full text-xs font-extrabold ${pilot.gender === 'F' ? 'bg-pink-100 text-pink-700' : 'bg-sky-100 text-sky-700'}">
+                    ${pilot.gender === 'F' ? 'Donna' : 'Uomo'}
+                  </span>
+                </div>
+
+                <div class="my-4 p-5 rounded-2xl bg-white/90 border border-gray-200 text-center shadow-inner">
+                  <div id="live-timer-display" class="font-mono-timer text-5xl sm:text-6xl font-extrabold text-[#222222] tracking-tight">
+                    ${formatTimeMs(currentMs)}
+                  </div>
+                  <div class="mt-2 flex items-center justify-center gap-3 text-xs sm:text-sm font-bold">
+                    <span class="text-gray-500">Penalità: <strong class="${penSec > 0 ? 'text-red-600' : 'text-gray-700'}">+${penSec}s</strong></span>
+                    <span class="text-gray-300">|</span>
+                    <span class="text-[#339966]">Totale: <strong>${previewTotalMs ? formatTimeMs(previewTotalMs) : '--'}</strong></span>
+                  </div>
+                  ${state.timer.laps.length > 0 ? `
+                    <div class="mt-2 flex flex-wrap justify-center gap-1.5">
+                      ${state.timer.laps.map((l, idx) => `<span class="px-2 py-0.5 rounded bg-gray-100 text-[11px] font-mono-timer text-gray-600">Int.${idx + 1}: ${formatTimeMs(l)}</span>`).join('')}
+                    </div>
+                  ` : ''}
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
+                  <div class="p-3.5 rounded-2xl bg-white/95 border border-gray-200 flex items-center justify-between">
+                    <div>
+                      <div class="text-xs font-extrabold text-[#222222]">Coni Abbattuti</div>
+                      <div class="text-[11px] text-gray-500">+${sess.rules.conePenaltySec}s cad.</div>
+                    </div>
+                    <div class="flex items-center gap-2.5">
+                      <button type="button" onclick="app.adjustCones(-1)" class="touch-btn w-11 h-11 rounded-xl border border-gray-300 bg-gray-50 font-extrabold text-xl text-gray-700">−</button>
+                      <span class="w-8 text-center font-mono-timer text-2xl font-extrabold text-[#222222]">${pilot.cones || 0}</span>
+                      <button type="button" onclick="app.adjustCones(1)" class="touch-btn w-11 h-11 rounded-xl bg-red-600 text-white font-extrabold text-xl shadow-xs">+</button>
+                    </div>
+                  </div>
+
+                  <button type="button" onclick="app.toggleWrongLane()"
+                    class="touch-btn p-3.5 rounded-2xl border flex items-center justify-between text-left transition ${pilot.wrongLane ? 'bg-red-600 border-red-700 text-white shadow-sm' : 'bg-white/95 border-gray-200 text-[#222222]'}">
+                    <div>
+                      <div class="text-xs font-extrabold">Arrivo Corsia Sbagliata</div>
+                      <div class="text-[11px] ${pilot.wrongLane ? 'text-red-100' : 'text-gray-500'}">Penalità +${sess.rules.wrongLanePenaltySec}s</div>
+                    </div>
+                    <span class="px-3 py-1 rounded-full text-xs font-extrabold ${pilot.wrongLane ? 'bg-white text-red-600' : 'bg-gray-100 text-gray-600'}">
+                      ${pilot.wrongLane ? 'SÌ (+' + sess.rules.wrongLanePenaltySec + 's)' : 'NO'}
+                    </span>
+                  </button>
+                </div>
+
+                <div class="grid grid-cols-3 gap-2.5">
+                  <button type="button" onclick="app.toggleStartStop()"
+                    class="touch-btn col-span-2 py-4 rounded-2xl font-extrabold text-lg text-white shadow-md flex items-center justify-center gap-2 ${state.timer.running ? 'bg-red-600' : 'bg-[#339966]'}">
+                    <i data-lucide="${state.timer.running ? 'square' : 'play'}" class="w-5 h-5"></i>
+                    <span>${state.timer.running ? 'STOP' : 'START'}</span>
+                  </button>
+                  <button type="button" onclick="${state.timer.running ? 'app.recordLap()' : 'app.resetTimerState()'}"
+                    class="touch-btn py-4 rounded-2xl border-2 border-gray-300 bg-white font-extrabold text-sm text-gray-700">
+                    ${state.timer.running ? 'PARZIALE' : 'RESET'}
+                  </button>
+                </div>
+
+                <button type="button" onclick="app.savePilotRun()"
+                  class="touch-btn w-full mt-3 py-4 rounded-2xl bg-[#222222] hover:bg-black text-white font-extrabold text-base shadow-md flex items-center justify-center gap-2">
+                  <i data-lucide="check" class="w-5 h-5"></i>
+                  <span>SALVA TEMPO E PROSSIMO</span>
+                </button>
+              </div>
+            </div>
+          ` : ''}
+        </div>
+      `;
+    }
+
+    function renderResultsView() {
+      const sess = app.getActiveSession();
+      if (!sess) return '';
+
+      const tabConfigs = {
+        total: { label: 'Ufficiale (Con Penalità)', mode: 'total', gender: 'ALL' },
+        pure: { label: 'Tempo Puro', mode: 'pure', gender: 'ALL' },
+        female: { label: 'Femminile', mode: 'total', gender: 'F' }
+      };
+      const activeCfg = tabConfigs[state.resultTab] || tabConfigs.total;
+      const ranking = computeRanking(sess.participants, { mode: activeCfg.mode, genderFilter: activeCfg.gender }, sess.rules);
+
+      return `
+        <div class="space-y-5">
+          <div class="mo-card p-5">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+              <div>
+                <span class="text-xs font-extrabold text-[#339966] uppercase">${formatDateIT(sess.date)}</span>
+                <h1 class="text-xl sm:text-2xl font-extrabold text-[#222222]">${sess.title}</h1>
+              </div>
+              <button onclick="app.navigate('timing', '${sess.id}')" class="mo-btn-outline px-4 py-2 text-xs sm:text-sm">← Torna al Crono</button>
+            </div>
+
+            <div class="flex flex-wrap gap-2 mb-5">
+              ${Object.entries(tabConfigs).map(([key, cfg]) => `
+                <button onclick="app.setResultTab('${key}')"
+                  class="px-4 py-2 rounded-full text-xs sm:text-sm font-bold transition ${state.resultTab === key ? 'bg-[#339966] text-white shadow-xs' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'}">
+                  ${cfg.label}
+                </button>
+              `).join('')}
+            </div>
+
+            ${ranking.length === 0 ? `
+              <p class="text-center text-sm text-gray-500 py-8">Nessun tempo registrato per questa classifica.</p>
+            ` : `
+              <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                  <thead>
+                    <tr class="border-b border-gray-200 text-[11px] font-extrabold text-gray-500 uppercase">
+                      <th class="py-2.5 px-2">Pos</th>
+                      <th class="py-2.5 px-2">Partecipante</th>
+                      <th class="py-2.5 px-2">Puro</th>
+                      <th class="py-2.5 px-2">Pen.</th>
+                      <th class="py-2.5 px-2 text-right">Finale</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-gray-100 text-sm">
+                    ${ranking.map(p => {
+                      const penSec = ((p.cones || 0) * sess.rules.conePenaltySec) + (p.wrongLane ? sess.rules.wrongLanePenaltySec : 0);
+                      return `
+                        <tr class="${p.position <= 3 ? 'bg-emerald-50/40' : ''}">
+                          <td class="py-3 px-2 font-extrabold ${p.position <= 3 ? 'text-[#339966]' : 'text-gray-700'}">${p.position}°</td>
+                          <td class="py-3 px-2 font-bold text-[#222222]">${p.name}</td>
+                          <td class="py-3 px-2 font-mono-timer text-xs text-gray-500">${formatTimeMs(p.rawTimeMs)}</td>
+                          <td class="py-3 px-2 text-xs font-bold ${penSec > 0 ? 'text-red-600' : 'text-gray-400'}">${penSec > 0 ? `+${penSec}s` : '—'}</td>
+                          <td class="py-3 px-2 text-right font-mono-timer font-extrabold text-[#222222]">${formatTimeMs(p.totalMs)}</td>
+                        </tr>
+                      `;
+                    }).join('')}
+                  </tbody>
+                </table>
+              </div>
+            `}
+          </div>
+
+          <!-- Modulo Esportazione -->
+          <div class="mo-card p-5 space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h3 class="text-base font-extrabold text-[#222222]">Modulo Esportazione</h3>
+                <p class="text-xs text-gray-500">Scarica la singola slide attiva oppure invia il pacchetto completo delle 3 classifiche.</p>
+              </div>
+              <button onclick="app.downloadCurrentSlide()" class="mo-btn-outline px-5 py-2.5 text-xs sm:text-sm flex items-center justify-center gap-2 shrink-0">
+                <i data-lucide="download" class="w-4 h-4"></i>
+                <span>Scarica Slide Attiva</span>
+              </button>
+            </div>
+
+            <div class="pt-3 border-t border-gray-100 flex flex-col sm:flex-row gap-2.5">
+              <input id="report-recipient-email" type="email" value="${state.reportEmail}" placeholder="Email destinatario report (es. segreteria@motoroasi.it)"
+                class="flex-1 px-4 py-2.5 rounded-full border border-gray-300 text-sm font-medium focus:outline-none focus:border-[#339966]" />
+              <button onclick="app.sendFullReportEmail()" class="mo-btn-primary px-6 py-2.5 text-sm flex items-center justify-center gap-2 shrink-0">
+                <i data-lucide="send" class="w-4 h-4"></i>
+                <span>Invia Report</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderAnnualView() {
+      const pointsTable = [25, 18, 15, 12, 10, 8, 6, 4, 2, 1];
+      const standingsMap = new Map();
+
+      state.sessions.forEach(sess => {
+        const rank = computeRanking(sess.participants, { mode: 'total', genderFilter: 'ALL' }, sess.rules);
+        rank.forEach(p => {
+          const key = p.name.trim().toUpperCase();
+          const pts = pointsTable[p.position - 1] || 1;
+          if (!standingsMap.has(key)) {
+            standingsMap.set(key, { name: p.name, gender: p.gender, points: 0, courses: 0, bestMs: p.totalMs });
+          }
+          const entry = standingsMap.get(key);
+          entry.points += pts;
+          entry.courses += 1;
+          if (p.totalMs < entry.bestMs) entry.bestMs = p.totalMs;
+        });
+      });
+
+      const annualList = Array.from(standingsMap.values()).sort((a, b) => b.points - a.points || a.bestMs - b.bestMs);
+
+      return `
+        <div class="mo-card p-5 sm:p-7">
+          <div class="flex items-center justify-between mb-4">
+            <div>
+              <h1 class="text-xl sm:text-2xl font-extrabold text-[#222222]">Classifica Annuale</h1>
+              <p class="text-xs text-gray-500">Aggregazione punti su ${state.sessions.length} giornate registrate.</p>
+            </div>
+            <button onclick="app.navigate('dashboard')" class="mo-btn-outline px-4 py-2 text-xs">← Giornate</button>
+          </div>
+
+          ${annualList.length === 0 ? `
+            <p class="text-center text-sm text-gray-500 py-8">Nessun dato annuale disponibile.</p>
+          ` : `
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="border-b border-gray-200 text-[11px] font-extrabold text-gray-500 uppercase">
+                    <th class="py-2.5 px-2">Pos</th>
+                    <th class="py-2.5 px-2">Allievo</th>
+                    <th class="py-2.5 px-2">Giornate</th>
+                    <th class="py-2.5 px-2">Miglior Tempo</th>
+                    <th class="py-2.5 px-2 text-right">Punti</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100 text-sm">
+                  ${annualList.map((row, i) => `
+                    <tr>
+                      <td class="py-3 px-2 font-extrabold text-[#339966]">${i + 1}°</td>
+                      <td class="py-3 px-2 font-bold text-[#222222]">${row.name}</td>
+                      <td class="py-3 px-2 text-gray-600">${row.courses}</td>
+                      <td class="py-3 px-2 font-mono-timer text-xs text-gray-500">${formatTimeMs(row.bestMs)}</td>
+                      <td class="py-3 px-2 text-right font-extrabold text-[#222222]">${row.points} pt</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          `}
+        </div>
+      `;
+    }
+
+    function render() {
+      const root = document.getElementById('app-root');
+      const headerActions = document.getElementById('header-actions');
+      const badge = document.getElementById('header-instructor-badge');
+
+      if (!state.user) {
+        headerActions.classList.add('hidden');
+        headerActions.classList.remove('flex');
+        root.innerHTML = renderLoginView();
+      } else {
+        headerActions.classList.remove('hidden');
+        headerActions.classList.add('flex');
+        if (badge && state.instructor) {
+          badge.textContent = state.instructor.name;
+        }
+
+        if (state.view === 'new-course') root.innerHTML = renderNewCourseView();
+        else if (state.view === 'timing') root.innerHTML = renderTimingView();
+        else if (state.view === 'results') root.innerHTML = renderResultsView();
+        else if (state.view === 'annual') root.innerHTML = renderAnnualView();
+        else root.innerHTML = renderDashboardView();
+      }
+
+      if (window.lucide) {
+        window.lucide.createIcons();
+      }
+    }
+
+    window.onload = () => {
+      app.init();
+    };
+  </script>
+</body>
+</html>
