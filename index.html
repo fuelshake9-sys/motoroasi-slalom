@@ -814,7 +814,14 @@
             render();
           } catch (err) {
             soundEngine.play('error');
-            showToast('Nome Utente o Password non validi.', 'error');
+            const code = err?.code || '';
+            if (code.includes('requests-from-referer') || code.includes('api-key')) {
+              showToast('Errore Google Cloud: dominio non autorizzato nella API Key.', 'error');
+            } else if (code.includes('invalid-credential') || code.includes('wrong-password') || code.includes('user-not-found')) {
+              showToast('Nome Utente o Password non validi.', 'error');
+            } else {
+              showToast(`Errore accesso (${code || 'verifica connessione'}).`, 'error');
+            }
           }
         } else {
           soundEngine.play('error');
@@ -1239,6 +1246,125 @@
         setTimeout(() => {
           window.location.href = `mailto:${encodeURIComponent(recipient)}?subject=${subject}&body=${body}`;
         }, 600);
+      },
+
+      // --- EXPORT CSV (EXCEL) & BACKUP / RIPRISTINO JSON ---
+      exportAllCsv() {
+        if (!state.sessions || state.sessions.length === 0) {
+          soundEngine.play('error');
+          showToast('Nessuna giornata in archivio da esportare.', 'warning');
+          return;
+        }
+        soundEngine.play('save');
+        const pointsTable = [25, 18, 15, 12, 10, 8, 6, 4, 2, 1];
+        const rows = [
+          ['Data', 'Corso', 'Istruttore', 'Posizione', 'Allievo', 'Genere', 'Tempo Puro (s)', 'Coni', 'Corsia Errata', 'Penalita (s)', 'Tempo Finale (s)', 'Punti Campionato']
+        ];
+
+        const sortedSessions = [...state.sessions].sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+        sortedSessions.forEach(sess => {
+          const rank = computeRanking(sess.participants, { mode: 'total', genderFilter: 'ALL' }, sess.rules);
+          const rankedIds = new Set(rank.map(r => r.id));
+
+          rank.forEach(p => {
+            const penSec = ((p.cones || 0) * sess.rules.conePenaltySec) + (p.wrongLane ? sess.rules.wrongLanePenaltySec : 0);
+            const pts = pointsTable[p.position - 1] || 1;
+            rows.push([
+              formatDateIT(sess.date),
+              sess.title,
+              sess.instructor || '',
+              `${p.position}`,
+              p.name,
+              p.gender || 'M',
+              (p.rawTimeMs / 1000).toFixed(2).replace('.', ','),
+              `${p.cones || 0}`,
+              p.wrongLane ? 'SI' : 'NO',
+              `${penSec}`,
+              (p.totalMs / 1000).toFixed(2).replace('.', ','),
+              `${pts}`
+            ]);
+          });
+
+          sess.participants.filter(p => !rankedIds.has(p.id)).forEach(p => {
+            rows.push([
+              formatDateIT(sess.date),
+              sess.title,
+              sess.instructor || '',
+              '-',
+              p.name,
+              p.gender || 'M',
+              '',
+              `${p.cones || 0}`,
+              p.wrongLane ? 'SI' : 'NO',
+              '',
+              '',
+              '0'
+            ]);
+          });
+        });
+
+        const csvContent = '\uFEFF' + rows.map(r => r.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(';')).join('\n');
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `MotorOasi_Archivio_Completo_${getTodayISO()}.csv`;
+        link.click();
+        URL.revokeObjectURL(url);
+        showToast('Archivio CSV (Excel) scaricato!', 'success');
+      },
+
+      exportBackupJson() {
+        if (!state.sessions || state.sessions.length === 0) {
+          soundEngine.play('error');
+          showToast('Nessuna giornata in archivio da salvare.', 'warning');
+          return;
+        }
+        soundEngine.play('save');
+        const payload = {
+          app: 'MotorOasi Piemonte Slalom Control',
+          exportedAt: new Date().toISOString(),
+          sessionsCount: state.sessions.length,
+          sessions: state.sessions
+        };
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `MotorOasi_Backup_${getTodayISO()}.json`;
+        link.click();
+        URL.revokeObjectURL(url);
+        showToast(`Backup JSON scaricato (${state.sessions.length} giornate).`, 'success');
+      },
+
+      async importBackupJson(event) {
+        const file = event.target.files?.[0];
+        if (!file) return;
+        try {
+          const text = await file.text();
+          const parsed = JSON.parse(text);
+          const list = Array.isArray(parsed) ? parsed : parsed?.sessions;
+          if (!Array.isArray(list) || list.length === 0) {
+            soundEngine.play('error');
+            showToast('File di backup JSON non valido o vuoto.', 'error');
+            return;
+          }
+          let restored = 0;
+          for (const sess of list) {
+            if (sess && sess.id && Array.isArray(sess.participants)) {
+              await this.persistSession(sess);
+              restored++;
+            }
+          }
+          soundEngine.play('complete');
+          showToast(`Ripristinate ${restored} giornate nel database cloud!`, 'success');
+          render();
+        } catch {
+          soundEngine.play('error');
+          showToast('Errore nella lettura del file JSON.', 'error');
+        } finally {
+          event.target.value = '';
+        }
       }
     };
 
@@ -1736,43 +1862,65 @@
       const annualList = Array.from(standingsMap.values()).sort((a, b) => b.points - a.points || a.bestMs - b.bestMs);
 
       return `
-        <div class="mo-card p-5 sm:p-7">
-          <div class="flex items-center justify-between mb-4">
-            <div>
-              <h1 class="text-xl sm:text-2xl font-extrabold text-[#222222]">Classifica Annuale</h1>
-              <p class="text-xs text-gray-500">Aggregazione punti su ${state.sessions.length} giornate registrate.</p>
+        <div class="space-y-5">
+          <div class="mo-card p-5 sm:p-7">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+              <div>
+                <h1 class="text-xl sm:text-2xl font-extrabold text-[#222222]">Classifica Annuale</h1>
+                <p class="text-xs text-gray-500">Aggregazione punti su ${state.sessions.length} giornate registrate.</p>
+              </div>
+              <button onclick="app.navigate('dashboard')" class="mo-btn-outline px-4 py-2 text-xs self-start sm:self-auto">← Giornate</button>
             </div>
-            <button onclick="app.navigate('dashboard')" class="mo-btn-outline px-4 py-2 text-xs">← Giornate</button>
-          </div>
 
-          ${annualList.length === 0 ? `
-            <p class="text-center text-sm text-gray-500 py-8">Nessun dato annuale disponibile.</p>
-          ` : `
-            <div class="overflow-x-auto">
-              <table class="w-full text-left border-collapse">
-                <thead>
-                  <tr class="border-b border-gray-200 text-[11px] font-extrabold text-gray-500 uppercase">
-                    <th class="py-2.5 px-2">Pos</th>
-                    <th class="py-2.5 px-2">Allievo</th>
-                    <th class="py-2.5 px-2">Giornate</th>
-                    <th class="py-2.5 px-2">Miglior Tempo</th>
-                    <th class="py-2.5 px-2 text-right">Punti</th>
-                  </tr>
-                </thead>
-                <tbody class="divide-y divide-gray-100 text-sm">
-                  ${annualList.map((row, i) => `
-                    <tr>
-                      <td class="py-3 px-2 font-extrabold text-[#339966]">${i + 1}°</td>
-                      <td class="py-3 px-2 font-bold text-[#222222]">${row.name}</td>
-                      <td class="py-3 px-2 text-gray-600">${row.courses}</td>
-                      <td class="py-3 px-2 font-mono-timer text-xs text-gray-500">${formatTimeMs(row.bestMs)}</td>
-                      <td class="py-3 px-2 text-right font-extrabold text-[#222222]">${row.points} pt</td>
-                    </tr>
-                  `).join('')}
-                </tbody>
-              </table>
+            <!-- Barra Backup ed Esportazione Archivio -->
+            <div class="p-3.5 rounded-2xl bg-gray-50 border border-gray-200 flex flex-wrap items-center justify-between gap-2.5 mb-5">
+              <span class="text-xs font-extrabold text-gray-600 uppercase tracking-wider">Archivio & Sicurezza Dati</span>
+              <div class="flex flex-wrap items-center gap-2">
+                <button type="button" onclick="app.exportAllCsv()" class="px-3.5 py-2 rounded-full bg-white border border-gray-300 hover:border-[#339966] text-xs font-bold text-[#222222] flex items-center gap-1.5 transition">
+                  <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5 text-[#339966]"></i>
+                  <span>Esporta Excel (.CSV)</span>
+                </button>
+                <button type="button" onclick="app.exportBackupJson()" class="px-3.5 py-2 rounded-full bg-[#339966] hover:bg-[#287a52] text-white text-xs font-bold flex items-center gap-1.5 transition">
+                  <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                  <span>Backup (.JSON)</span>
+                </button>
+                <label class="px-3.5 py-2 rounded-full bg-white border border-gray-300 hover:border-amber-500 text-xs font-bold text-gray-700 flex items-center gap-1.5 cursor-pointer transition">
+                  <i data-lucide="upload" class="w-3.5 h-3.5 text-amber-600"></i>
+                  <span>Ripristina (.JSON)</span>
+                  <input type="file" accept="application/json,.json" class="hidden" onchange="app.importBackupJson(event)" />
+                </label>
+              </div>
             </div>
-          `}
+
+            ${annualList.length === 0 ? `
+              <p class="text-center text-sm text-gray-500 py-8">Nessun dato annuale disponibile.</p>
+            ` : `
+              <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                  <thead>
+                    <tr class="border-b border-gray-200 text-[11px] font-extrabold text-gray-500 uppercase">
+                      <th class="py-2.5 px-2">Pos</th>
+                      <th class="py-2.5 px-2">Allievo</th>
+                      <th class="py-2.5 px-2">Giornate</th>
+                      <th class="py-2.5 px-2">Miglior Tempo</th>
+                      <th class="py-2.5 px-2 text-right">Punti</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-gray-100 text-sm">
+                    ${annualList.map((row, i) => `
+                      <tr>
+                        <td class="py-3 px-2 font-extrabold text-[#339966]">${i + 1}°</td>
+                        <td class="py-3 px-2 font-bold text-[#222222]">${row.name}</td>
+                        <td class="py-3 px-2 text-gray-600">${row.courses}</td>
+                        <td class="py-3 px-2 font-mono-timer text-xs text-gray-500">${formatTimeMs(row.bestMs)}</td>
+                        <td class="py-3 px-2 text-right font-extrabold text-[#222222]">${row.points} pt</td>
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              </div>
+            `}
+          </div>
         </div>
       `;
     }
