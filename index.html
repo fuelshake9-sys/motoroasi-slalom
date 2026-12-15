@@ -94,8 +94,8 @@
       <!-- Navigazione Header -->
       <div id="header-actions" class="hidden items-center gap-1.5 sm:gap-2.5">
         <div id="header-instructor-badge" class="hidden md:flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 border border-white/25 text-white text-xs font-semibold mr-1"></div>
-        <button onclick="app.openPhotoManager()" title="Sfondi fotografici MotorOasi" class="p-2 rounded-full bg-white/15 hover:bg-white/25 text-white border border-white/30 transition">
-          <i data-lucide="image" class="w-4 h-4"></i>
+        <button onclick="app.toggleSound()" id="nav-btn-sound" title="Attiva/Disattiva suoni" class="p-2 rounded-full bg-white/15 hover:bg-white/25 text-white border border-white/30 transition">
+          <i data-lucide="volume-2" class="w-4 h-4"></i>
         </button>
         <button onclick="app.navigate('dashboard')" id="nav-btn-dashboard" class="px-3.5 py-2 rounded-full text-xs sm:text-sm font-semibold flex items-center gap-1.5 bg-white/15 hover:bg-white/25 text-white border border-white/30 transition">
           <i data-lucide="calendar" class="w-4 h-4"></i>
@@ -117,21 +117,6 @@
 
   <!-- TOAST NOTIFICHE -->
   <div id="toast-container" class="fixed bottom-20 sm:bottom-5 right-4 left-4 sm:left-auto sm:w-96 z-50 flex flex-col gap-2 pointer-events-none"></div>
-
-  <!-- MODALE CUSTOM -->
-  <div id="custom-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/50 backdrop-blur-xs p-4">
-    <div class="bg-white border border-gray-200 rounded-2xl max-w-md w-full p-6 shadow-2xl">
-      <h3 id="modal-title" class="text-lg font-bold text-[#222222] mb-2">Conferma</h3>
-      <div id="modal-message" class="text-sm text-[#555555] mb-4"></div>
-      <div id="modal-input-wrapper" class="hidden mb-4">
-        <input id="modal-input" type="text" class="w-full px-4 py-2.5 rounded-xl bg-gray-50 border border-gray-300 text-[#222222] focus:outline-none focus:border-[#339966]" />
-      </div>
-      <div class="flex justify-end gap-2.5">
-        <button id="modal-cancel" class="px-4 py-2 rounded-full border border-gray-300 hover:bg-gray-100 text-sm font-semibold text-gray-700">Annulla</button>
-        <button id="modal-confirm" class="px-5 py-2 rounded-full bg-[#339966] hover:bg-[#287a52] text-sm font-semibold text-white">Conferma</button>
-      </div>
-    </div>
-  </div>
 
   <!-- SCRIPT PRINCIPALE -->
   <script type="module">
@@ -171,7 +156,91 @@
     };
 
     // =========================================================================
-    // ANAGRAFICA UFFICIALE ISTRUTTORI MOTOROASI PIEMONTE (SENZA PASSWORD IN CHIARO)
+    // MOTORE AUDIO SINTETIZZATO WEB AUDIO API (ZERO FILE ESTERNI)
+    // =========================================================================
+    const SOUND_PREF_KEY = 'motoroasi_sound_enabled';
+    const soundEngine = {
+      ctx: null,
+      enabled: localStorage.getItem(SOUND_PREF_KEY) !== 'false',
+
+      ensureCtx() {
+        if (!this.enabled) return null;
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+        return this.ctx;
+      },
+
+      tone(freq, duration = 0.09, type = 'sine', volume = 0.14, delay = 0) {
+        const ctx = this.ensureCtx();
+        if (!ctx) return;
+        const start = ctx.currentTime + delay;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, start);
+        gain.gain.setValueAtTime(0.001, start);
+        gain.gain.exponentialRampToValueAtTime(volume, start + 0.012);
+        gain.gain.exponentialRampToValueAtTime(0.001, start + duration);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(start);
+        osc.stop(start + duration + 0.02);
+      },
+
+      play(kind) {
+        if (!this.enabled) return;
+        switch (kind) {
+          case 'tap':
+            this.tone(620, 0.045, 'sine', 0.08);
+            break;
+          case 'start':
+            // Doppio beep ascendente stile semaforo pista
+            this.tone(587.33, 0.09, 'triangle', 0.18, 0);
+            this.tone(880, 0.16, 'triangle', 0.22, 0.08);
+            break;
+          case 'stop':
+            // Beep deciso di arresto crono
+            this.tone(784, 0.08, 'triangle', 0.18, 0);
+            this.tone(523.25, 0.16, 'triangle', 0.2, 0.07);
+            break;
+          case 'lap':
+            this.tone(1046.5, 0.07, 'sine', 0.14, 0);
+            break;
+          case 'reset':
+            this.tone(330, 0.1, 'sine', 0.1, 0);
+            break;
+          case 'penalty':
+            // Tono grave di avviso penalità
+            this.tone(220, 0.11, 'sawtooth', 0.11, 0);
+            this.tone(185, 0.15, 'sawtooth', 0.12, 0.09);
+            break;
+          case 'save':
+            // Accordo conferma salvataggio
+            this.tone(523.25, 0.09, 'sine', 0.15, 0);
+            this.tone(659.25, 0.09, 'sine', 0.15, 0.07);
+            this.tone(783.99, 0.18, 'sine', 0.18, 0.14);
+            break;
+          case 'complete':
+            // Fanfara completamento tutti gli allievi
+            this.tone(523.25, 0.1, 'triangle', 0.16, 0);
+            this.tone(659.25, 0.1, 'triangle', 0.16, 0.09);
+            this.tone(783.99, 0.1, 'triangle', 0.16, 0.18);
+            this.tone(1046.5, 0.28, 'triangle', 0.22, 0.27);
+            break;
+          case 'error':
+            this.tone(190, 0.16, 'sawtooth', 0.12, 0);
+            break;
+        }
+      }
+    };
+
+    // =========================================================================
+    // ANAGRAFICA UFFICIALE ISTRUTTORI MOTOROASI PIEMONTE
     // =========================================================================
     const INSTRUCTORS = [
       { id: 'Dino.Romano', name: 'Dino ROMANO', initials: 'DR' },
@@ -207,27 +276,21 @@
     }
 
     // =========================================================================
-    // SFONDI FOTOGRAFICI REALI MOTOROASI
+    // SFONDI FOTOGRAFICI FISSI MOTOROASI
     // =========================================================================
-    const PHOTO_SLOTS = {
-      login: { file: 'sfondo-login.jpg', label: 'Login (Livrea MotorOasi)' },
-      dashboard: { file: 'sfondo-dashboard.jpg', label: 'Giornate (Panda tra i coni)' },
-      newcourse: { file: 'sfondo-corso.jpg', label: 'Nuovo Corso (Panda posteriore)' },
-      pista: { file: 'sfondo-pista.jpg', label: 'Cronometro (Ypsilon rosse)' }
+    const FIXED_PHOTOS = {
+      login: 'sfondo-login.jpg',
+      dashboard: 'sfondo-dashboard.jpg',
+      newcourse: 'sfondo-corso.jpg',
+      pista: 'sfondo-pista.jpg'
     };
 
-    const customPhotoUrls = {};
-
-    function getPhotoSrc(slotKey) {
-      return customPhotoUrls[slotKey] || PHOTO_SLOTS[slotKey]?.file || '';
-    }
-
     function getSubtlePhotoBackdrop(slotKey) {
-      const src = getPhotoSrc(slotKey);
+      const src = FIXED_PHOTOS[slotKey] || '';
       return `
         <div class="pointer-events-none absolute inset-0 overflow-hidden rounded-2xl select-none bg-white" aria-hidden="true">
           <img src="${src}" alt="" onerror="this.style.display='none'"
-            class="w-full h-full object-cover object-center opacity-25 mix-blend-multiply transition-opacity duration-300" />
+            class="w-full h-full object-cover object-center opacity-25 mix-blend-multiply" />
           <div class="absolute inset-0 bg-gradient-to-r from-white/90 via-white/65 to-white/40"></div>
         </div>
       `;
@@ -682,6 +745,18 @@
         render();
       },
 
+      toggleSound() {
+        soundEngine.enabled = !soundEngine.enabled;
+        localStorage.setItem(SOUND_PREF_KEY, String(soundEngine.enabled));
+        if (soundEngine.enabled) {
+          soundEngine.play('tap');
+          showToast('Suoni attivati', 'info');
+        } else {
+          showToast('Suoni disattivati', 'info');
+        }
+        render();
+      },
+
       syncCloudListener() {
         if (!useCloud || !db || !state.user) return;
         try {
@@ -704,6 +779,7 @@
       },
 
       selectInstructorCard(id) {
+        soundEngine.play('tap');
         state.selectedLoginInstructor = id;
         const input = document.getElementById('login-username');
         if (input) input.value = id;
@@ -718,6 +794,7 @@
         state.rememberMe = rememberVal;
 
         if (!usernameVal || !passwordVal) {
+          soundEngine.play('error');
           showToast('Inserisci Nome Utente e Password.', 'error');
           return;
         }
@@ -732,17 +809,21 @@
             state.instructor = getInstructorByEmail(emailForFirebase) || { id: usernameVal, name: usernameVal, initials: 'MO' };
             state.view = 'dashboard';
             this.syncCloudListener();
+            soundEngine.play('save');
             showToast(`Benvenuto ${state.instructor.name}`, 'success');
             render();
           } catch (err) {
+            soundEngine.play('error');
             showToast('Nome Utente o Password non validi.', 'error');
           }
         } else {
+          soundEngine.play('error');
           showToast('Configura prima Firebase nel codice per abilitare il login cloud.', 'warning');
         }
       },
 
       async logout() {
+        soundEngine.play('tap');
         this.stopTimerLoop();
         if (useCloud && auth) {
           try { await signOut(auth); } catch {}
@@ -754,6 +835,7 @@
       },
 
       navigate(viewName, sessionId = null) {
+        soundEngine.play('tap');
         if (viewName !== 'timing') this.stopTimerLoop();
         state.view = viewName;
         if (sessionId) state.activeSessionId = sessionId;
@@ -773,7 +855,7 @@
           if (sess && sess.participants.length > 0) {
             const nextPending = sess.participants.find(p => p.rawTimeMs === null);
             state.selectedParticipantId = nextPending ? nextPending.id : sess.participants[0].id;
-            this.resetTimerState();
+            this.resetTimerState(true);
           }
         }
         render();
@@ -801,6 +883,7 @@
       },
 
       async deleteSession(sessionId) {
+        soundEngine.play('tap');
         state.sessions = state.sessions.filter(s => s.id !== sessionId);
         saveLocalSessions(state.sessions);
         if (useCloud && db && state.user) {
@@ -847,15 +930,18 @@
           };
           const fCount = res.participants.filter(p => p.gender === 'F').length;
           const mCount = res.participants.length - fCount;
+          soundEngine.play('save');
           showToast(`Importati ${res.participants.length} allievi (${mCount} Uomini, ${fCount} Donne)`, 'success');
           render();
         } catch (err) {
+          soundEngine.play('error');
           showToast('Errore nella lettura del PDF. Verifica il file.', 'error');
         }
       },
 
       alignSessionDateToPdf() {
         if (state.draftSession?.pdfCheck?.pdfDateISO) {
+          soundEngine.play('tap');
           state.draftSession.date = state.draftSession.pdfCheck.pdfDateISO;
           state.draftSession.pdfCheck.matches = true;
           showToast(`Data sessione allineata al ${state.draftSession.pdfCheck.pdfDateRaw}`, 'success');
@@ -866,6 +952,7 @@
       toggleDraftGender(pId) {
         const p = state.draftSession?.participants.find(x => x.id === pId);
         if (p) {
+          soundEngine.play('tap');
           p.gender = p.gender === 'F' ? 'M' : 'F';
           render();
         }
@@ -873,6 +960,7 @@
 
       removeDraftParticipant(pId) {
         if (!state.draftSession) return;
+        soundEngine.play('tap');
         state.draftSession.participants = state.draftSession.participants.filter(x => x.id !== pId);
         render();
       },
@@ -882,6 +970,7 @@
         const genderSel = document.getElementById('manual-participant-gender');
         const val = (input?.value || '').trim();
         if (!val || !state.draftSession) return;
+        soundEngine.play('tap');
         state.draftSession.participants.push({
           id: crypto.randomUUID(),
           name: val,
@@ -897,6 +986,7 @@
 
       async createCourseSession() {
         if (!state.draftSession || state.draftSession.participants.length === 0) {
+          soundEngine.play('error');
           showToast('Inserisci o importa almeno un partecipante.', 'error');
           return;
         }
@@ -910,6 +1000,7 @@
         };
         await this.persistSession(newSess);
         state.activeSessionId = newSess.id;
+        soundEngine.play('save');
         showToast('Sessione creata! Pronta per la prova pomeridiana.', 'success');
         this.navigate('timing', newSess.id);
       },
@@ -917,9 +1008,11 @@
       // --- CRONOMETRO TOUCH IN PISTA ---
       selectPilot(pilotId) {
         if (state.timer.running) {
+          soundEngine.play('error');
           showToast('Ferma il cronometro prima di cambiare pilota.', 'warning');
           return;
         }
+        soundEngine.play('tap');
         state.selectedParticipantId = pilotId;
         const sess = this.getActiveSession();
         const pilot = sess?.participants.find(p => p.id === pilotId);
@@ -927,6 +1020,7 @@
         state.timer.laps = pilot?.laps ? [...pilot.laps] : [];
         state.timer.startTimestamp = null;
         render();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
       },
 
       getCurrentTimerMs() {
@@ -936,34 +1030,38 @@
         return state.timer.accumulatedMs + (performance.now() - state.timer.startTimestamp);
       },
 
-      toggleStartStop() {
+      toggleStartStop(silent = false) {
         if (state.timer.running) {
           state.timer.accumulatedMs = this.getCurrentTimerMs();
           state.timer.running = false;
           state.timer.startTimestamp = null;
           this.stopTimerLoop();
+          if (!silent) soundEngine.play('stop');
         } else {
           state.timer.running = true;
           state.timer.startTimestamp = performance.now();
           this.startTimerLoop();
+          if (!silent) soundEngine.play('start');
         }
         render();
       },
 
       recordLap() {
         if (!state.timer.running) return;
+        soundEngine.play('lap');
         const nowMs = Math.round(this.getCurrentTimerMs());
         state.timer.laps.push(nowMs);
         showToast(`Parziale ${state.timer.laps.length}: ${formatTimeMs(nowMs)}`, 'info');
         render();
       },
 
-      resetTimerState() {
+      resetTimerState(silent = false) {
         this.stopTimerLoop();
         state.timer.running = false;
         state.timer.startTimestamp = null;
         state.timer.accumulatedMs = 0;
         state.timer.laps = [];
+        if (!silent) soundEngine.play('reset');
         render();
       },
 
@@ -988,7 +1086,11 @@
         const sess = this.getActiveSession();
         const pilot = sess?.participants.find(p => p.id === state.selectedParticipantId);
         if (!pilot) return;
-        pilot.cones = Math.max(0, (pilot.cones || 0) + delta);
+        const prev = pilot.cones || 0;
+        const next = Math.max(0, prev + delta);
+        if (next > prev) soundEngine.play('penalty');
+        else soundEngine.play('tap');
+        pilot.cones = next;
         await this.persistSession(sess);
         render();
       },
@@ -998,13 +1100,14 @@
         const pilot = sess?.participants.find(p => p.id === state.selectedParticipantId);
         if (!pilot) return;
         pilot.wrongLane = !pilot.wrongLane;
+        soundEngine.play(pilot.wrongLane ? 'penalty' : 'tap');
         await this.persistSession(sess);
         render();
       },
 
       async savePilotRun() {
         if (state.timer.running) {
-          this.toggleStartStop();
+          this.toggleStartStop(true);
         }
         const sess = this.getActiveSession();
         const pilot = sess?.participants.find(p => p.id === state.selectedParticipantId);
@@ -1012,6 +1115,7 @@
 
         const finalMs = Math.round(this.getCurrentTimerMs());
         if (finalMs <= 0) {
+          soundEngine.play('error');
           showToast('Avvia il cronometro prima di salvare il tempo.', 'warning');
           return;
         }
@@ -1022,8 +1126,10 @@
 
         const allCompleted = sess.participants.every(p => p.rawTimeMs !== null);
         if (allCompleted) {
+          soundEngine.play('complete');
           showToast('TUTTI I PARTECIPANTI HANNO COMPLETATO LA PROVA!', 'success');
         } else {
+          soundEngine.play('save');
           showToast(`Tempo salvato per ${pilot.name}: ${formatTimeMs(computeParticipantTotalMs(pilot, sess.rules))}`, 'success');
           const nextPilot = sess.participants.find(p => p.rawTimeMs === null);
           if (nextPilot) {
@@ -1037,6 +1143,7 @@
 
       // --- CLASSIFICHE, SLIDE JPG 1920x1080 & INVIO REPORT ---
       setResultTab(tab) {
+        soundEngine.play('tap');
         state.resultTab = tab;
         render();
       },
@@ -1044,6 +1151,7 @@
       downloadCurrentSlide() {
         const sess = this.getActiveSession();
         if (!sess) return;
+        soundEngine.play('save');
         const tabMeta = {
           total: { key: 'ufficiale', title: 'Classifica Assoluta Ufficiale', subtitle: 'TEMPO TOTALE COMPRENSIVO DI PENALITÀ', mode: 'total', gender: 'ALL' },
           pure: { key: 'tempo_puro', title: 'Classifica Tempo Puro', subtitle: 'TEMPO SUL GIRO PULITO (SENZA PENALITÀ)', mode: 'pure', gender: 'ALL' },
@@ -1079,10 +1187,12 @@
         const emailInput = document.getElementById('report-recipient-email');
         const recipient = (emailInput ? emailInput.value : state.reportEmail).trim();
         if (!recipient || !recipient.includes('@')) {
+          soundEngine.play('error');
           showToast('Inserisci un indirizzo email destinatario valido.', 'error');
           return;
         }
 
+        soundEngine.play('save');
         state.reportEmail = recipient;
         localStorage.setItem(REPORT_EMAIL_KEY, recipient);
 
@@ -1129,42 +1239,6 @@
         setTimeout(() => {
           window.location.href = `mailto:${encodeURIComponent(recipient)}?subject=${subject}&body=${body}`;
         }, 600);
-      },
-
-      openPhotoManager() {
-        const modal = document.getElementById('custom-modal');
-        document.getElementById('modal-title').textContent = 'Foto Sfondo MotorOasi';
-        document.getElementById('modal-message').innerHTML = `
-          <span class="block mb-3 text-xs text-[#555555]">Seleziona le tue foto per vederle subito sbiadite nelle schermate:</span>
-          <div class="space-y-2 text-left">
-            ${Object.entries(PHOTO_SLOTS).map(([key, info]) => `
-              <label class="flex items-center justify-between p-2.5 rounded-xl border border-gray-200 bg-gray-50 hover:bg-emerald-50/50 cursor-pointer">
-                <span class="text-xs font-bold text-[#222222]">${info.label}</span>
-                <span class="px-3 py-1 rounded-full bg-[#339966] text-white text-[11px] font-semibold">Scegli foto</span>
-                <input type="file" accept="image/*" class="hidden" onchange="app.setSlotPhoto('${key}', event)" />
-              </label>
-            `).join('')}
-          </div>
-        `;
-        document.getElementById('modal-input-wrapper').classList.add('hidden');
-        document.getElementById('modal-cancel').textContent = 'Chiudi';
-        document.getElementById('modal-confirm').classList.add('hidden');
-        modal.classList.remove('hidden');
-        modal.classList.add('flex');
-        document.getElementById('modal-cancel').onclick = () => {
-          document.getElementById('modal-confirm').classList.remove('hidden');
-          document.getElementById('modal-cancel').textContent = 'Annulla';
-          modal.classList.add('hidden');
-          modal.classList.remove('flex');
-        };
-      },
-
-      setSlotPhoto(slotKey, event) {
-        const file = event.target.files[0];
-        if (!file) return;
-        customPhotoUrls[slotKey] = URL.createObjectURL(file);
-        showToast(`Foto applicata a: ${PHOTO_SLOTS[slotKey].label}`, 'success');
-        render();
       }
     };
 
@@ -1177,14 +1251,9 @@
           <div class="mo-card p-5 sm:p-7 relative overflow-hidden">
             ${getSubtlePhotoBackdrop('login')}
             <div class="relative z-10">
-              <div class="flex items-center justify-between mb-4">
-                <div>
-                  <span class="inline-block px-3 py-1 rounded-full bg-emerald-50 text-[#339966] text-xs font-bold uppercase tracking-wider mb-1">Area Riservata Staff</span>
-                  <h1 class="text-xl sm:text-2xl font-extrabold text-[#222222]">Accesso Istruttori</h1>
-                </div>
-                <button type="button" onclick="app.openPhotoManager()" title="Carica foto sfondo" class="p-2 rounded-full border border-gray-200 bg-white/80 text-gray-500 hover:text-[#339966]">
-                  <i data-lucide="image" class="w-4 h-4"></i>
-                </button>
+              <div class="mb-4">
+                <span class="inline-block px-3 py-1 rounded-full bg-emerald-50 text-[#339966] text-xs font-bold uppercase tracking-wider mb-1">Area Riservata Staff</span>
+                <h1 class="text-xl sm:text-2xl font-extrabold text-[#222222]">Accesso Istruttori</h1>
               </div>
 
               <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">Seleziona il tuo profilo</label>
@@ -1432,28 +1501,7 @@
             </div>
           ` : ''}
 
-          <div class="mo-card p-3.5">
-            <div class="flex items-center justify-between mb-2">
-              <span class="text-xs font-extrabold text-gray-500 uppercase tracking-wider">Seleziona Allievo (${completedCount}/${sess.participants.length})</span>
-              <button onclick="app.navigate('results', '${sess.id}')" class="text-xs font-bold text-[#339966] hover:underline">Classifiche →</button>
-            </div>
-            <div class="flex gap-2 overflow-x-auto pb-1.5">
-              ${sess.participants.map(p => {
-                const isSel = pilot && p.id === pilot.id;
-                const hasTime = p.rawTimeMs !== null;
-                return `
-                  <button onclick="app.selectPilot('${p.id}')"
-                    class="px-3.5 py-2 rounded-xl border text-left shrink-0 transition ${isSel ? 'border-[#339966] bg-[#339966] text-white shadow-xs' : (hasTime ? 'border-emerald-200 bg-emerald-50/70 text-[#222222]' : 'border-gray-200 bg-white text-[#222222]')}">
-                    <div class="text-xs font-extrabold whitespace-nowrap">${p.name}</div>
-                    <div class="text-[11px] font-mono-timer ${isSel ? 'text-white/90' : (hasTime ? 'text-[#339966] font-bold' : 'text-gray-400')}">
-                      ${hasTime ? formatTimeMs(computeParticipantTotalMs(p, sess.rules)) : 'In attesa'}
-                    </div>
-                  </button>
-                `;
-              }).join('')}
-            </div>
-          </div>
-
+          <!-- BLOCCO CRONOMETRO E PENALITÀ IN ALTO -->
           ${pilot ? `
             <div class="mo-card p-5 sm:p-7 relative overflow-hidden">
               ${getSubtlePhotoBackdrop('pista')}
@@ -1463,9 +1511,14 @@
                     <span class="text-xs font-bold text-[#339966] uppercase">In Pista Ora</span>
                     <h2 class="text-xl sm:text-2xl font-extrabold text-[#222222]">${pilot.name}</h2>
                   </div>
-                  <span class="px-3 py-1 rounded-full text-xs font-extrabold ${pilot.gender === 'F' ? 'bg-pink-100 text-pink-700' : 'bg-sky-100 text-sky-700'}">
-                    ${pilot.gender === 'F' ? 'Donna' : 'Uomo'}
-                  </span>
+                  <div class="flex items-center gap-2">
+                    <span class="px-3 py-1 rounded-full text-xs font-extrabold ${pilot.gender === 'F' ? 'bg-pink-100 text-pink-700' : 'bg-sky-100 text-sky-700'}">
+                      ${pilot.gender === 'F' ? 'Donna' : 'Uomo'}
+                    </span>
+                    <button onclick="app.navigate('results', '${sess.id}')" class="px-3 py-1 rounded-full bg-white/90 border border-gray-200 text-xs font-bold text-[#339966] hover:bg-emerald-50">
+                      Classifiche →
+                    </button>
+                  </div>
                 </div>
 
                 <div class="my-4 p-5 rounded-2xl bg-white/90 border border-gray-200 text-center shadow-inner">
@@ -1529,6 +1582,43 @@
               </div>
             </div>
           ` : ''}
+
+          <!-- ELENCO ALLIEVI IN BASSO A SCORRIMENTO VERTICALE -->
+          <div class="mo-card p-4 sm:p-5">
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-xs font-extrabold text-gray-500 uppercase tracking-wider">Elenco Allievi (${completedCount}/${sess.participants.length} completati)</span>
+              <span class="text-xs font-semibold text-gray-400">Tocca per selezionare</span>
+            </div>
+            <div class="divide-y divide-gray-100 max-h-80 overflow-y-auto pr-1">
+              ${sess.participants.map((p, idx) => {
+                const isSel = pilot && p.id === pilot.id;
+                const hasTime = p.rawTimeMs !== null;
+                const rowPen = ((p.cones || 0) * sess.rules.conePenaltySec) + (p.wrongLane ? sess.rules.wrongLanePenaltySec : 0);
+                return `
+                  <button type="button" onclick="app.selectPilot('${p.id}')"
+                    class="w-full py-3 px-3 my-1 rounded-xl flex items-center justify-between gap-3 text-left transition ${isSel ? 'bg-[#339966] text-white shadow-xs' : (hasTime ? 'bg-emerald-50/60 hover:bg-emerald-50 text-[#222222]' : 'bg-white hover:bg-gray-50 text-[#222222]')}">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                      <span class="w-6 h-6 rounded-full text-xs font-extrabold flex items-center justify-center shrink-0 ${isSel ? 'bg-white/20 text-white' : (hasTime ? 'bg-[#339966] text-white' : 'bg-gray-100 text-gray-500')}">
+                        ${idx + 1}
+                      </span>
+                      <div class="min-w-0">
+                        <div class="text-sm font-extrabold truncate">${p.name}</div>
+                        <div class="text-[11px] ${isSel ? 'text-white/85' : 'text-gray-500'}">
+                          ${p.gender === 'F' ? 'Donna' : 'Uomo'}${rowPen > 0 ? ` • Pen. +${rowPen}s` : ''}
+                        </div>
+                      </div>
+                    </div>
+                    <div class="text-right shrink-0">
+                      <div class="font-mono-timer text-sm font-extrabold ${isSel ? 'text-white' : (hasTime ? 'text-[#339966]' : 'text-gray-400')}">
+                        ${hasTime ? formatTimeMs(computeParticipantTotalMs(p, sess.rules)) : 'In attesa'}
+                      </div>
+                      ${hasTime ? `<div class="text-[10px] font-mono-timer ${isSel ? 'text-white/80' : 'text-gray-400'}">Puro: ${formatTimeMs(p.rawTimeMs)}</div>` : ''}
+                    </div>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          </div>
         </div>
       `;
     }
@@ -1691,6 +1781,7 @@
       const root = document.getElementById('app-root');
       const headerActions = document.getElementById('header-actions');
       const badge = document.getElementById('header-instructor-badge');
+      const soundBtn = document.getElementById('nav-btn-sound');
 
       if (!state.user) {
         headerActions.classList.add('hidden');
@@ -1701,6 +1792,9 @@
         headerActions.classList.add('flex');
         if (badge && state.instructor) {
           badge.textContent = state.instructor.name;
+        }
+        if (soundBtn) {
+          soundBtn.innerHTML = `<i data-lucide="${soundEngine.enabled ? 'volume-2' : 'volume-x'}" class="w-4 h-4"></i>`;
         }
 
         if (state.view === 'new-course') root.innerHTML = renderNewCourseView();
